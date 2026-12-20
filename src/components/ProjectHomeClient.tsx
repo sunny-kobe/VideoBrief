@@ -32,7 +32,7 @@ const stages = [
 const rightsLabel = { cleared: '权利已确认', review_required: '权利待复核', blocked: '素材受阻' } as const;
 const publicationLabel = { 'draft-unpublished': '未发布', 'ready-for-review': '待发布确认', published: '已发布' } as const;
 const marketLabel = { none: '未验证', collecting: '收集反馈中', validated: '已验证', not_validated: '未验证成立', inconclusive: '证据不足' } as const;
-const originLabel = { manual: '手动项目', daily_signal: '每日命题', legacy: 'Legacy' } as const;
+const originLabel = { manual: '手动项目', daily_signal: 'AI 工具线索', legacy: 'Legacy' } as const;
 const blockerLabel: Record<ProjectDeletionPlan['blockers'][number]['code'], string> = {
   active_queue: '仍有生产任务运行',
   referenced: '仍被其他配置或项目引用',
@@ -254,8 +254,8 @@ export default function ProjectHomeClient({ entries }: ProjectHomeClientProps) {
             <details className="relative">
               <summary className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50" title="更多入口" aria-label="更多入口"><MoreHorizontal aria-hidden="true" className="h-5 w-5" /></summary>
               <div className="absolute right-0 z-30 mt-2 overflow-hidden rounded-md border border-slate-200 bg-white py-1 shadow-lg" style={{ width: '11rem' }}>
-                <a className="block px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" href="/showcase">受众样片</a>
-                <a className="block px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" href="/signals">候选命题</a>
+                <a className="block px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" href="/showcase">日常有因 · 选题调研</a>
+                <a className="block px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" href="/signals">AI 工具线索</a>
               </div>
             </details>
             <a className="inline-flex h-10 items-center gap-2 rounded-md bg-slate-950 px-3 text-sm font-extrabold text-white hover:bg-slate-800 sm:px-4" href="/projects/new">
@@ -302,7 +302,7 @@ export default function ProjectHomeClient({ entries }: ProjectHomeClientProps) {
           <select aria-label="素材权利筛选" className="h-9 min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs font-bold text-slate-700" value={rights} onChange={(event) => setParam('rights', event.target.value)}><option value="">全部权利状态</option><option value="cleared">权利已确认</option><option value="review_required">权利待复核</option><option value="blocked">素材受阻</option></select>
           <select aria-label="发布状态筛选" className="h-9 min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs font-bold text-slate-700" value={publication} onChange={(event) => setParam('publication', event.target.value)}><option value="">全部发布状态</option><option value="draft-unpublished">未发布</option><option value="ready-for-review">待发布确认</option><option value="published">已发布</option></select>
           <select aria-label="市场状态筛选" className="h-9 min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs font-bold text-slate-700" value={market} onChange={(event) => setParam('market', event.target.value)}><option value="">全部市场状态</option><option value="none">未验证</option><option value="collecting">收集反馈中</option><option value="validated">已验证</option><option value="not_validated">未验证成立</option><option value="inconclusive">证据不足</option></select>
-          <select aria-label="工作流来源筛选" className="h-9 min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs font-bold text-slate-700" value={origin} onChange={(event) => setParam('origin', event.target.value)}><option value="">全部项目来源</option><option value="manual">手动项目</option><option value="daily_signal">每日命题</option><option value="legacy">Legacy</option></select>
+          <select aria-label="工作流来源筛选" className="h-9 min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs font-bold text-slate-700" value={origin} onChange={(event) => setParam('origin', event.target.value)}><option value="">全部项目来源</option><option value="manual">手动项目</option><option value="daily_signal">AI 工具线索</option><option value="legacy">Legacy</option></select>
           {hasFilters ? <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-extrabold text-slate-600 hover:bg-slate-50" type="button" onClick={() => router.replace('/', { scroll: false })}><X aria-hidden="true" className="h-3.5 w-3.5" />清除筛选</button> : null}
         </div>
 

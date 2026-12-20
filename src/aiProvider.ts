@@ -30,13 +30,14 @@ import type {
   ShortVideoSource,
   SourceAnalysisChapter,
 } from './shortVideoBrief';
-import { confirmedNarrativeFacts, keyResearchFacts } from './researchReview';
+import { narrativeFacts } from './researchReview';
 import { assertAudienceFacingPlatformDescription } from './platformCopy';
 
 const cacheRoot = resolve('output/ai-cache');
 
 const spokenNarrativeGuidance = [
   '旁白按 Creative Brief 的受众和语气写成能直接说出口的连续讲述：先写整段，再按画面拆幕；换镜头不等于重新开场。',
+  '开场兑现标题里的处境、变化或结果，让观众看见问题；结尾交付同一个问题的发现。可以先给结果再展示过程，不为悬念隐瞒关键条件。',
   '用具体对象、动作和结果解释当前一个观点，长短句交替，在意思完整处停顿；不要把提纲、参数清单或研究报告直接念出来。',
   '避免每幕重复产品名、首先其次最后、总结升华、空泛赞美和强行反转；不要靠添加嗯啊、假笑或虚构亲身经历制造真人感。',
   '第一人称实测、惊讶、失败或体验必须有输入证据；官方演示和来源声明应准确归因，不能写成创作者本人已经验证。',
@@ -310,9 +311,7 @@ export function analyzeSourceHierarchy(
 function projectEvidence(project: ShortVideoProject, allowUnconfirmedFacts = false) {
   return {
     brief: project.brief,
-    facts: allowUnconfirmedFacts
-      ? keyResearchFacts(project).filter((fact) => fact.reviewStatus !== 'rejected')
-      : confirmedNarrativeFacts(project),
+    facts: narrativeFacts(project, allowUnconfirmedFacts),
     uncertainties: project.research.uncertainties,
     sources: project.sources.filter((source) => source.processing.status === 'completed').map((source) => ({
       id: source.id,
@@ -592,7 +591,7 @@ export function generateProductionAssets(project: ShortVideoProject) {
         brief: project.brief,
         narrative: project.narrative,
         scenes: project.scenes,
-        facts: confirmedNarrativeFacts(project),
+        facts: narrativeFacts(project),
         selectedSourceAttribution: project.sources
           .filter((source) => selectedSourceIds.has(source.id))
           .map((source) => ({

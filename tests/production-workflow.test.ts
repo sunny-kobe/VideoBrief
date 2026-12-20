@@ -528,18 +528,23 @@ test('programmatic upload states preserve submitted, scheduled and failure facts
   assert.equal(project.workflow.publicationTargets?.[0].copySnapshot, null);
   assert.deepEqual(project.workflow.publicationTargets?.[0].metricSnapshots, []);
 
+  const beforeSubmission = project;
   project = applyProductionWorkflowAction(project, readyRuntime, {
     type: 'record_publication_submission', targetId: 'wechat-channels', runId: 'run-01',
   }, '2026-07-24T02:12:00.000Z');
   assert.equal(project.workflow.publicationTargets?.[0].status, 'submitted');
   assert.equal(project.publication_status, 'ready-for-review');
 
-  project = applyProductionWorkflowAction(project, readyRuntime, {
+  assert.throws(() => applyProductionWorkflowAction(project, readyRuntime, {
     type: 'start_publication_upload', targetId: 'wechat-channels',
-    publisher: 'social-auto-upload', accountName: 'daily-cause', runId: 'run-02',
-  }, '2026-07-24T02:13:00.000Z');
+    publisher: 'test', accountName: 'test', runId: 'run-02',
+  }), /不能开始/);
+  assert.throws(() => applyProductionWorkflowAction(project, readyRuntime, {
+    type: 'record_publication_failure', targetId: 'wechat-channels', runId: 'run-01', error: '晚到的错误',
+  }), /不匹配/);
+  project = beforeSubmission;
   project = applyProductionWorkflowAction(project, readyRuntime, {
-    type: 'record_publication_failure', targetId: 'wechat-channels', runId: 'run-02',
+    type: 'record_publication_failure', targetId: 'wechat-channels', runId: 'run-01',
     error: '登录态失效',
   }, '2026-07-24T02:14:00.000Z');
   assert.equal(project.workflow.publicationTargets?.[0].status, 'failed');
@@ -677,4 +682,94 @@ test('market evidence rejects incomplete or reversed measurement periods', () =>
       periodEnd: '2026-07-24T03:00:00.000Z',
     },
   }), /结束时间不能早于开始时间/);
+});
+
+test('a rejection blocks the matching revision and shows the actual feedback only for that revision', () => {
+  const note = '看着就不想点，不能继续拿同一组选题换标题。';
+  for (const type of ['reject_topic', 'reject_research'] as const) {
+    const project = applyProductionWorkflowAction(approveDelivery(), readyRuntime, { type, decidedBy: 'editor', note });
+    const snapshot = productionWorkflowSnapshot(project, readyRuntime);
+    assert.equal(snapshot.next?.status, 'blocked');
+    assert.ok(snapshot.next?.message.includes(note));
+    assert.equal(snapshot.automaticAction, null);
+    assert.equal(snapshot.stages.find(s => s.id === 'acceptance')?.status, 'waiting');
+    if (type === 'reject_topic') project.title += '（修订）';
+    else project.research.facts[0].statement += '（修订）';
+    const revised = productionWorkflowSnapshot(project, readyRuntime);
+    assert.notEqual(revised.next?.status, 'blocked');
+    assert.ok(!revised.next?.message.includes(note));
+  }
+});
+
+test('delivery cannot be granted or reused without the current technical and narrative prerequisites', () => {
+  for (const missing of ['proof', 'narrative']) {
+    const project = approveDelivery();
+    if (missing === 'proof') project.technical_status = 'not_rendered';
+    else project.scenes[0].narration = '';
+    assert.throws(() => applyProductionWorkflowAction(project, readyRuntime, { type: 'approve_delivery', decidedBy: 'editor', note: '' }));
+    assert.equal(productionWorkflowSnapshot(project, readyRuntime).stages.find(s => s.id === 'acceptance')?.status, 'waiting');
+  }
+  assert.equal(approvalIsCurrent({ ...fixture().workflow.topicApproval, fingerprint: '' }, ''), false);
+});
+
+test('the review panel and production gate agree beyond the old display caps, including failed research', async () => {
+  const { researchReviewSummary } = await import('../src/researchReview');
+  const project = fixture();
+  project.research.facts = Array.from({ length: 13 }, (_, i) => ({ ...project.research.facts[0], id: `fact-${i}`, briefRelevance: 100 - i }));
+  project.research.facts[12].reviewStatus = 'proposed';
+  project.research.uncertainties = Array.from({ length: 7 }, (_, i) => ({ ...project.research.uncertainties[0], id: `risk-${i}`, briefRelevance: 100 - i }));
+  project.research.uncertainties[6].resolution = '';
+  const review = researchReviewSummary(project);
+  assert.equal(review.ready, false);
+  assert.equal(review.ready, researchGateReadiness(project).ready);
+  assert.equal(review.pendingFacts[0].id, 'fact-12');
+  assert.equal(review.unresolvedUncertainties[0].id, 'risk-6');
+  project.research.facts[12].reviewStatus = 'confirmed';
+  project.research.uncertainties[6].resolution = '已核实';
+  assert.equal(researchReviewSummary(project).ready, true);
+  project.sources[0].materialRole = 'research';
+  project.sources.push({ ...project.sources[0], id: 'failed', processing: { ...project.sources[0].processing, status: 'failed' } });
+  assert.equal(researchReviewSummary(project).ready, false);
+  assert.equal(researchGateReadiness(project).ready, false);
+});
+
+test('directly authored scenes do not trigger automatic replanning or require a synthetic AI version', () => {
+  const project = approveResearch();
+  project.narrative.activeVersionId = '';
+  assert.equal(nextProductionWorkflowAutomaticAction(project, readyRuntime), null);
+  assert.equal(productionWorkflowSnapshot(project, readyRuntime).next?.id, 'acceptance');
+  assert.equal(approveDelivery(project).workflow.deliveryApproval.status, 'approved');
+  project.scenes[0].enabled = false;
+  assert.equal(nextProductionWorkflowAutomaticAction(project, readyRuntime), null);
+  assert.equal(productionWorkflowSnapshot(project, readyRuntime).next?.status, 'blocked');
+});
+
+test('manual-only targets keep human records but cannot start an upload or lose a published receipt', () => {
+  const approval = { type: 'approve_publication', decidedBy: 'editor', platform: '小红书', note: '仅用于本地交接和记录人工发布结果。' } as const;
+  const project = applyProductionWorkflowAction(approveDelivery(), readyRuntime, approval);
+  const targetId = 'xiaohongshu';
+  assert.throws(() => applyProductionWorkflowAction(project, readyRuntime, {
+    type: 'start_publication_upload', targetId, publisher: 'test', accountName: 'test', runId: 'test',
+  }), /仅限人工/);
+  const recorded = applyProductionWorkflowAction(project, readyRuntime, {
+    type: 'record_publication', targetId, publishedUrl: 'https://example.org/manual', publishedAt: '2026-07-25T00:00:00Z',
+  }, '2026-07-26T00:00:00Z');
+  assert.equal(recorded.workflow.publicationTargets?.[0].status, 'published');
+  assert.throws(() => applyProductionWorkflowAction(recorded, readyRuntime, approval), /不能覆盖/);
+});
+
+test('scheduled uploads cannot be repeated and withdrawn approval blocks release despite existing bytes', () => {
+  const approval = { type: 'approve_publication', decidedBy: 'editor', platform: 'B站', note: '明确批准指定平台和当前成片版本。' } as const;
+  const project = applyProductionWorkflowAction(approveDelivery(), readyRuntime, approval);
+  const upload = { type: 'start_publication_upload', targetId: 'bilibili', publisher: 'test', accountName: 'test', runId: 'test' } as const;
+  const scheduled = applyProductionWorkflowAction(project, readyRuntime, {
+    type: 'schedule_publication', targetId: 'bilibili', scheduledAt: '2026-07-26T00:00:00Z',
+  }, '2026-07-25T00:00:00Z');
+  assert.throws(() => applyProductionWorkflowAction(scheduled, readyRuntime, upload), /不能开始/);
+  assert.throws(() => applyProductionWorkflowAction(scheduled, readyRuntime, approval), /不能覆盖/);
+  const withdrawn = applyProductionWorkflowAction(project, readyRuntime, {
+    type: 'reject_topic', decidedBy: 'editor', note: '撤回这个命题，不再继续生产或发布。',
+  });
+  assert.throws(() => applyProductionWorkflowAction(withdrawn, readyRuntime, upload), /命题/);
+  assert.equal(productionWorkflowSnapshot(withdrawn, readyRuntime).stages.find(stage => stage.id === 'package')?.status, 'waiting');
 });

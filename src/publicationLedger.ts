@@ -9,7 +9,7 @@ import type {
   ShortVideoProject,
 } from './shortVideoBrief';
 import { readBrief, updateCanonicalProject } from './shortVideoProjectServer';
-import { normalizePublisherPlatform, type ProgrammaticPublisherPlatform } from './programmaticPublisher';
+import { automaticPlatform, type ProgrammaticPublisherPlatform } from './publicationPolicy';
 
 export interface CollectedPublicationMetric {
   platform: ProgrammaticPublisherPlatform;
@@ -196,42 +196,6 @@ async function collectDouyin(accountName: string, observedAt: string) {
   }
 }
 
-export function parseXiaohongshuNotes(payload: unknown, observedAt: string): CollectedPublicationMetric[] {
-  const notes = (payload as { data?: { notes?: Array<Record<string, unknown>> } })?.data?.notes;
-  if (!Array.isArray(notes)) return [];
-  return notes.map((note) => ({
-    platform: 'xiaohongshu' as const,
-    externalId: String(note.id ?? ''),
-    effectiveTitle: String(note.display_title ?? ''),
-    effectiveDescription: String(note.display_title ?? ''),
-    snapshot: metricSnapshot('小红书创作服务平台笔记管理', observedAt, {
-      viewCount: optionalNumber(note.view_count),
-      likeCount: optionalNumber(note.likes),
-      commentCount: optionalNumber(note.comments_count),
-      shareCount: optionalNumber(note.shared_count),
-      favoriteCount: optionalNumber(note.collected_count),
-    }),
-  })).filter((item) => item.externalId);
-}
-
-async function collectXiaohongshu(accountName: string, observedAt: string) {
-  const { browser, context } = await browserContext('xiaohongshu', accountName, true);
-  try {
-    const page = await context.newPage();
-    await page.goto('https://creator.xiaohongshu.com/new/home', {
-      waitUntil: 'domcontentloaded', timeout: 90_000,
-    });
-    const responsePromise = page.waitForResponse(
-      (response) => response.url().includes('/creator/note/user/posted'),
-      { timeout: 45_000 },
-    );
-    await page.getByText('笔记管理', { exact: true }).first().click();
-    return parseXiaohongshuNotes(await (await responsePromise).json(), observedAt);
-  } finally {
-    await browser.close();
-  }
-}
-
 export function parseTencentPostList(payload: unknown, observedAt: string): CollectedPublicationMetric[] {
   const list = (payload as { data?: { list?: Array<Record<string, unknown>> } })?.data?.list;
   if (!Array.isArray(list)) return [];
@@ -377,18 +341,18 @@ async function collectYoutubePublic(
   return results;
 }
 
-function targetsForProjects(projects: ShortVideoProject[]) {
-  return projects.flatMap((project) => (project.workflow.publicationTargets ?? []).map((target) => {
-    const platform = normalizePublisherPlatform(target.platform || target.id);
-    return { project, target, platform, externalId: targetExternalId(target, platform) };
-  })).filter((item) => ['published', 'submitted'].includes(item.target.status));
+export function automaticMetricTargets(targets: PublicationTarget[]) {
+  return targets.flatMap((target) => {
+    const platform = automaticPlatform(target.platform || target.id);
+    if (!platform || !['published', 'submitted'].includes(target.status)) return [];
+    const externalId = targetExternalId(target, platform);
+    return externalId ? [{ target, platform, externalId }] : [];
+  });
 }
 
 function applyCollectedMetrics(projectId: string, results: CollectedPublicationMetric[], observedAt: string) {
   return updateCanonicalProject(projectId, (project) => {
-    for (const target of project.workflow.publicationTargets ?? []) {
-      const platform = normalizePublisherPlatform(target.platform || target.id);
-      const externalId = targetExternalId(target, platform);
+    for (const { target, platform, externalId } of automaticMetricTargets(project.workflow.publicationTargets ?? [])) {
       const result = results.find((item) => item.platform === platform && item.externalId === externalId);
       if (!result) continue;
       target.externalId ||= externalId;
@@ -418,7 +382,7 @@ export async function collectPublicationMetrics(
   options: { accountName?: string; observedAt?: string } = {},
 ) {
   const projects = projectIds.map(readBrief);
-  const targets = targetsForProjects(projects);
+  const targets = projects.flatMap(project => automaticMetricTargets(project.workflow.publicationTargets ?? []));
   const accountName = options.accountName ?? 'daily-cause';
   const observedAt = options.observedAt ?? new Date().toISOString();
   const platforms = new Set(targets.map((item) => item.platform));
@@ -442,9 +406,6 @@ export async function collectPublicationMetrics(
     ));
   }
   if (platforms.has('douyin')) await collect('douyin', () => collectDouyin(accountName, observedAt));
-  if (platforms.has('xiaohongshu')) {
-    await collect('xiaohongshu', () => collectXiaohongshu(accountName, observedAt));
-  }
   if (platforms.has('tencent')) await collect('tencent', () => collectTencent(accountName, observedAt));
   if (platforms.has('youtube')) {
     await collect('youtube', async () => {
@@ -463,7 +424,12 @@ export async function collectPublicationMetrics(
   const requestedResults = results.filter(
     (result) => requestedKeys.has(`${result.platform}:${result.externalId}`),
   );
-  for (const project of projects) applyCollectedMetrics(project.id, requestedResults, observedAt);
+  for (const project of projects) {
+    const matched = automaticMetricTargets(project.workflow.publicationTargets ?? []).some(
+      target => requestedResults.some(item => item.platform === target.platform && item.externalId === target.externalId),
+    );
+    if (matched) applyCollectedMetrics(project.id, requestedResults, observedAt);
+  }
   return { observedAt, results: requestedResults, failures };
 }
 

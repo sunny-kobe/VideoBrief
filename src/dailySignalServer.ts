@@ -19,7 +19,7 @@ import {
   type DailySignalRun,
   type DailySignalSource,
 } from './dailySignalCore';
-import type { WorkflowHumanDecision } from './shortVideoBrief';
+import type { CreativeBrief, WorkflowHumanDecision } from './shortVideoBrief';
 import { createProject, importProjectSource, readBrief } from './shortVideoProjectServer';
 
 interface DailySignalConfig {
@@ -173,7 +173,7 @@ export function dedupeSignalMediaUrls(values: string[]) {
   return [...groups.values()];
 }
 
-function parseFeed(xml: string, feed: DailySignalConfig['rssFeeds'][number]): DailySignalSource[] {
+export function parseFeed(xml: string, feed: DailySignalConfig['rssFeeds'][number]): DailySignalSource[] {
   const $ = load(xml, { xmlMode: true });
   const entries = $('item, entry').toArray().slice(0, 12);
   return entries.flatMap<DailySignalSource>((entry) => {
@@ -181,10 +181,10 @@ function parseFeed(xml: string, feed: DailySignalConfig['rssFeeds'][number]): Da
     const title = cleanText(item.find('title').first().text());
     const directLink = item.find('link').first().attr('href') || item.find('link').first().text();
     const url = absoluteUrl(directLink, feed.url);
-    if (!title || !url) return [];
+    if (!title || !directLink.trim() || !url) return [];
     const summaryNode = item.find('description, summary, content').first();
     const summary = stripSignalMarkup(summaryNode.text() || summaryNode.html() || '').slice(0, 1000);
-    const publishedAt = item.find('pubDate, published, updated').first().text() || new Date().toISOString();
+    const timestamp = Date.parse(item.find('pubDate, published').first().text().trim());
     const mediaUrls = item.find('media\\:content, enclosure').toArray()
       .map((node) => absoluteUrl($(node).attr('url') ?? '', feed.url))
       .filter(Boolean);
@@ -192,7 +192,7 @@ function parseFeed(xml: string, feed: DailySignalConfig['rssFeeds'][number]): Da
       kind: feed.kind,
       title,
       url,
-      publishedAt: new Date(publishedAt).toISOString(),
+      publishedAt: Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : '',
       summary,
       author: feed.label,
       mediaUrls,
@@ -330,8 +330,9 @@ export async function scanDailySignals(options: { now?: Date; replace?: boolean 
     (candidate) => candidate.status === 'approved' && !rankedIds.has(candidate.id),
   );
   run.candidates = [...ranked, ...new Map(approvedFromPreviousRun.map((candidate) => [candidate.id, candidate])).values()];
-  run.status = run.candidates.length >= 3 ? 'completed' : 'failed';
-  if (run.candidates.length < 3) run.errors.push(`只生成 ${run.candidates.length} 个候选，低于每日 3 个的验收线。`);
+  // No matches is a valid scan; old approvals are not evidence that this scan succeeded.
+  run.status = tasks.length > run.errors.length ? 'completed' : 'failed';
+  if (!tasks.length) run.errors.push('没有配置扫描来源。');
   run.completedAt = new Date().toISOString();
   return writeRun(run);
 }
@@ -433,6 +434,31 @@ async function downloadMedia(url: string) {
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (!bytes.length || bytes.length > 80 * 1024 * 1024) throw new Error('远程素材为空或超过 80 MB。');
   return { bytes, extension, contentType };
+}
+
+export function signalBrief(candidate: Pick<DailySignalCandidate, 'title' | 'summary' | 'sources'>): CreativeBrief {
+  return {
+    objective: `用一手来源和真实画面，在 40-60 秒内解释“${candidate.title}”为什么值得中文 AI 实践者关注。`,
+    audience: '中文开发者、独立开发者、产品人和 AI 工作流实践者',
+    platform: '本地审片',
+    aspectRatio: '16:9',
+    targetDurationSeconds: 48,
+    tone: '克制、清晰、有判断',
+    style: '真实产品素材优先，程序化信息层辅助，避免泛库存画面堆叠',
+    reference: candidate.sources.map((source) => source.url).join('\n'),
+    coreMessage: candidate.summary || candidate.title,
+    cta: '查看原始来源，并用一个真实任务验证。',
+    prohibitedMaterial: '未经核验的数字、无法追溯的素材、把官方演示描述成用户实测、自动发布',
+  };
+}
+
+export function commonsRights(item: { license: string; artist: string }) {
+  return {
+    rightsStatus: 'review_required' as const,
+    rightsNote: item.license
+      ? `Wikimedia Commons 标注：${item.license}${item.artist ? `；作者 ${item.artist}` : ''}。核对原页、使用范围及署名条件后再确认。`
+      : 'Wikimedia Commons 元数据未返回明确许可，需复核。',
+  };
 }
 
 async function wikimediaImages(query: string) {
@@ -624,10 +650,7 @@ async function enrichProjectFromCandidate(projectId: string, candidate: DailySig
             mimeType: media.contentType,
             materialRole: 'broll',
             verificationStatus: 'needs_check',
-            rightsStatus: item.license ? 'cleared' : 'review_required',
-            rightsNote: item.license
-              ? `Wikimedia Commons：${item.license}${item.artist ? `；作者 ${item.artist}` : ''}。发布前保留许可要求与署名。`
-              : 'Wikimedia Commons 元数据未返回明确许可，发布前复核。',
+            ...commonsRights(item),
           });
           imported.push(result.source.id);
         } catch {
@@ -671,19 +694,7 @@ export async function approveDailySignal(
       summary: candidate.summary,
     },
     topicApproval,
-    brief: {
-      objective: `用一手来源和真实画面，在 40-60 秒内解释“${candidate.title}”为什么值得中文 AI 实践者关注。`,
-      audience: '中文开发者、独立开发者、产品人和 AI 工作流实践者',
-      platform: '小红书 / 视频号 / YouTube Shorts',
-      aspectRatio: '9:16',
-      targetDurationSeconds: 48,
-      tone: '克制、清晰、有判断',
-      style: '真实产品素材优先，程序化信息层辅助，避免泛库存画面堆叠',
-      reference: candidate.sources.map((source) => source.url).join('\n'),
-      coreMessage: candidate.summary || candidate.title,
-      cta: '查看原始来源，并用一个真实任务验证。',
-      prohibitedMaterial: '未经核验的数字、无法追溯的素材、把官方演示描述成用户实测、自动发布',
-    },
+    brief: signalBrief(candidate),
   });
 
   const imported: string[] = [];
@@ -701,8 +712,8 @@ export async function approveDailySignal(
     mimeType: 'text/markdown',
     materialRole: 'research',
     verificationStatus: 'needs_check',
-    rightsStatus: 'cleared',
-    rightsNote: 'VideoBrief 自动生成的原创元数据卡，不复制原文。',
+    rightsStatus: 'review_required',
+    rightsNote: '本地线索卡可能含有第三方摘要，仅作研究线索。',
   });
   imported.push(cardSource.source.id);
 
@@ -713,7 +724,7 @@ export async function approveDailySignal(
       originUrl: candidate.primaryUrl,
       mimeType: 'text/markdown',
       materialRole: 'research',
-      verificationStatus: candidate.sources[0]?.kind === 'official' || candidate.sources[0]?.kind === 'github' ? 'verified' : 'needs_check',
+      verificationStatus: 'needs_check',
       rightsStatus: 'review_required',
       rightsNote: '本地研究摘录，仅用于事实核验；公开导出前复核原始网页使用边界。',
     });
@@ -752,10 +763,7 @@ export async function approveDailySignal(
             mimeType: media.contentType,
             materialRole: 'broll',
             verificationStatus: 'needs_check',
-            rightsStatus: item.license ? 'cleared' : 'review_required',
-            rightsNote: item.license
-              ? `Wikimedia Commons：${item.license}${item.artist ? `；作者 ${item.artist}` : ''}。发布前保留许可要求与署名。`
-              : 'Wikimedia Commons 元数据未返回明确许可，发布前复核。',
+            ...commonsRights(item),
           });
           imported.push(result.source.id);
           visualImported += 1;

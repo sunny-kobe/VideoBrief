@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 
 import { exportPackageReadiness, fileSha256, readExportPackageReceipt } from './exportPackage';
-import { applyProductionWorkflowAction } from './productionWorkflow';
+import { applyProductionWorkflowAction, productionWorkflowSnapshot } from './productionWorkflow';
 import { workflowRuntimeEvidence } from './productionWorkflowServer';
 import {
   projectFingerprint,
@@ -18,12 +18,9 @@ import {
 } from './shortVideoProjectServer';
 import { approvalIsCurrent } from '../scripts/lib/production-workflow-contract.mjs';
 
-export type ProgrammaticPublisherPlatform =
-  | 'bilibili'
-  | 'douyin'
-  | 'xiaohongshu'
-  | 'tencent'
-  | 'youtube';
+import { canStartUpload, normalizePublisherPlatform, type ProgrammaticPublisherPlatform } from './publicationPolicy';
+
+export { normalizePublisherPlatform, type ProgrammaticPublisherPlatform };
 
 export interface ProgrammaticPublicationCopy {
   title: string;
@@ -66,20 +63,6 @@ function text(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-export function normalizePublisherPlatform(value: string): ProgrammaticPublisherPlatform {
-  const normalized = value.trim().toLowerCase();
-  const aliases: Record<string, ProgrammaticPublisherPlatform> = {
-    'b站': 'bilibili', bilibili: 'bilibili',
-    '抖音': 'douyin', douyin: 'douyin',
-    '小红书': 'xiaohongshu', xiaohongshu: 'xiaohongshu',
-    '视频号': 'tencent', '微信视频号': 'tencent', 'wechat-channels': 'tencent', tencent: 'tencent',
-    youtube: 'youtube', 'YouTube': 'youtube',
-  };
-  const platform = aliases[value.trim()] ?? aliases[normalized];
-  if (!platform) throw new Error(`暂不支持程序化上传平台：${value}`);
-  return platform;
-}
-
 export function normalizeSchedule(value: string, now = new Date()) {
   if (!value.trim()) return { sauValue: '', isoValue: '' };
   const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
@@ -102,6 +85,7 @@ export function normalizeSchedule(value: string, now = new Date()) {
 }
 
 export function buildSauUploadArgs(input: SauUploadPlanInput) {
+  if (normalizePublisherPlatform(input.platform) !== input.platform) throw new Error('上传平台标识无效。');
   if (!input.accountName.trim()) throw new Error('程序化发布必须指定账号名称。');
   if (!input.copy.title.trim()) throw new Error('平台标题不能为空。');
   const args = [
@@ -194,13 +178,18 @@ export function prepareProgrammaticPublication(input: {
   const runtime = workflowRuntimeEvidence(input.projectId);
   const target = (project.workflow.publicationTargets ?? []).find((item) => item.id === input.targetId);
   if (!target) throw new Error('找不到指定的发布平台目标。');
+  const platform = normalizePublisherPlatform(target.platform || target.id);
+  if (!canStartUpload(target.status)) throw new Error('当前平台目标不能开始上传，请先核实已有投稿。');
   if (project.rights_status !== 'cleared') throw new Error('素材权利尚未全部 cleared，程序拒绝上传。');
   if (!runtime.packageReady || !runtime.packageSha256) throw new Error('当前 production package 缺失或已过期。');
+  const snapshot = productionWorkflowSnapshot(project, runtime);
+  if (!snapshot.stages.some(stage => stage.id === 'package' && stage.status === 'completed')) {
+    throw new Error('前置审核或当前成片批准已失效，不能开始上传。');
+  }
   const binding = `${runtime.videoSha256}:${runtime.packageSha256}`;
   if (!approvalIsCurrent(target.approval, binding)) {
     throw new Error('当前平台目标尚未获得与 production package 绑定的人工发布批准。');
   }
-  if (target.status === 'published') throw new Error('该平台目标已发布，程序拒绝重复投稿。');
 
   const paths = projectPaths(project);
   const manifest = readRenderManifest(paths.manifestPath);
@@ -227,7 +216,6 @@ export function prepareProgrammaticPublication(input: {
   }
   if (!existsSync(paths.coverImagePath)) throw new Error('正式封面缺失。');
 
-  const platform = normalizePublisherPlatform(target.platform || target.id);
   const schedule = normalizeSchedule(input.schedule ?? '', input.now);
   const home = publisherHome();
   const executable = publisherExecutable(home);
@@ -333,6 +321,9 @@ function applyPublicationAction(projectId: string, action: Parameters<typeof app
 }
 
 export async function executeProgrammaticPublication(plan: ProgrammaticPublicationPlan) {
+  if (normalizePublisherPlatform(plan.platform) !== plan.platform || plan.args[0] !== plan.platform) {
+    throw new Error('上传计划与目标平台不一致。');
+  }
   const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`;
   mkdirSync(plan.runDirectory, { recursive: true });
   const logPath = join(plan.runDirectory, `${runId}.log`);

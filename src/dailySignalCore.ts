@@ -84,7 +84,7 @@ export function candidateId(source: Pick<DailySignalSource, 'title' | 'url'>) {
 
 function ageInHours(publishedAt: string, now: Date) {
   const timestamp = Date.parse(publishedAt);
-  return Number.isFinite(timestamp) ? Math.max(0, (now.getTime() - timestamp) / 3_600_000) : Number.POSITIVE_INFINITY;
+  return Number.isFinite(timestamp) && timestamp <= now.getTime() ? (now.getTime() - timestamp) / 3_600_000 : Number.POSITIVE_INFINITY;
 }
 
 export function scoreSignal(source: DailySignalSource, now = new Date()): DailySignalScore {
@@ -131,9 +131,9 @@ export function buildTopicPreflight(
     directVideoCount,
     strengths: [
       ...(firstPartySourceCount > 0 ? ['存在一手或官方来源'] : []),
-      ...(candidate.score.recency >= 2 ? ['信号发布时间在 48 小时内'] : []),
+      ...(candidate.score.recency >= 2 ? ['来源时间距扫描不超过 48 小时，不代表事件首次发生'] : []),
       ...(candidate.score.actionability >= 2 ? ['具备可演示的行动或工作流信号'] : []),
-      ...(directVideoCount > 0 ? ['发现可直接下载的视频 URL'] : []),
+      ...(directVideoCount > 0 ? ['发现疑似视频链接，尚未检查可用性'] : []),
     ],
     risks: [
       ...(candidate.sources.length < 2 ? ['当前只有单一来源，尚未完成交叉核验'] : []),

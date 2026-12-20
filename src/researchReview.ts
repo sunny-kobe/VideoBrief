@@ -1,18 +1,5 @@
-import type {
-  ResearchFact,
-  ResearchUncertainty,
-  ShortVideoProject,
-} from './shortVideoBrief';
-import { automaticSourceReadiness } from './productionReadiness';
-
-const MAX_KEY_FACTS = 12;
-const MAX_REQUIRED_UNCERTAINTIES = 6;
-
-function researchSourceIds(project: ShortVideoProject) {
-  const explicit = project.sources.filter((source) => source.materialRole === 'research');
-  const sources = explicit.length > 0 ? explicit : project.sources;
-  return new Set(sources.map((source) => source.id));
-}
+import type { ResearchFact, ShortVideoProject } from './shortVideoBrief';
+import { researchReviewInputs } from '../scripts/lib/research-review.mjs';
 
 function priorityScore(priority: ResearchFact['reviewPriority']) {
   return priority === 'required' ? 3 : priority === 'supporting' ? 2 : 1;
@@ -27,50 +14,23 @@ function rankByReviewValue<T extends { reviewPriority: ResearchFact['reviewPrior
     || left.id.localeCompare(right.id);
 }
 
-export function keyResearchFacts(project: ShortVideoProject): ResearchFact[] {
-  const sourceIds = researchSourceIds(project);
-  const claims = project.research.facts
-    .filter((fact) => (
-      fact.kind === 'claim'
-      && fact.reviewPriority !== 'reference'
-      && fact.sourceReferences.some((reference) => sourceIds.has(reference.sourceId))
-    ))
+// A short prompt has a budget; the human review queue does not. Filter before budgeting.
+export function narrativeFacts(project: ShortVideoProject, allowUnconfirmed = false) {
+  const facts = researchReviewInputs(project).keyClaims
+    .filter(fact => allowUnconfirmed ? fact.reviewStatus !== 'rejected' : fact.reviewStatus === 'confirmed')
     .sort(rankByReviewValue);
-  const required = claims.filter((fact) => fact.reviewPriority === 'required');
-  const ranked = required.length ? required : claims;
-  return project.brief.targetDurationSeconds >= 180
-    ? ranked
-    : ranked.slice(0, MAX_KEY_FACTS);
-}
-
-export function requiredResearchUncertainties(project: ShortVideoProject): ResearchUncertainty[] {
-  const sourceIds = researchSourceIds(project);
-  return project.research.uncertainties
-    .filter((item) => (
-      item.reviewPriority === 'required'
-      && item.riskLevel === 'high'
-      && item.sourceReferences.some((reference) => sourceIds.has(reference.sourceId))
-    ))
-    .sort(rankByReviewValue)
-    .slice(0, MAX_REQUIRED_UNCERTAINTIES);
-}
-
-export function confirmedNarrativeFacts(project: ShortVideoProject) {
-  return keyResearchFacts(project).filter((fact) => fact.reviewStatus === 'confirmed');
+  return project.brief.targetDurationSeconds >= 180 ? facts : facts.slice(0, 12);
 }
 
 export function researchReviewSummary(project: ShortVideoProject) {
-  const keyFacts = keyResearchFacts(project);
-  const requiredUncertainties = requiredResearchUncertainties(project);
+  const { sources, sourceIssues, keyClaims, requiredRisks } = researchReviewInputs(project);
+  const keyFacts = keyClaims.sort(rankByReviewValue);
+  const requiredUncertainties = requiredRisks.sort(rankByReviewValue);
   const pendingFacts = keyFacts.filter((fact) => fact.reviewStatus === 'proposed');
   const confirmedFacts = keyFacts.filter((fact) => fact.reviewStatus === 'confirmed');
   const unresolvedUncertainties = requiredUncertainties.filter((item) => !item.resolution.trim());
-  const sourceIds = researchSourceIds(project);
-  const researchSources = project.sources.filter((source) => sourceIds.has(source.id));
-  const completedSources = researchSources.filter((source) => source.processing.status === 'completed').length;
-  const allSourcesProcessed = automaticSourceReadiness(
-    researchSources.map((source) => source.processing.status),
-  ).ready;
+  const completedSources = sources.filter(source => source.processing.status === 'completed').length;
+  const allSourcesProcessed = sourceIssues.length === 0;
 
   return {
     keyFacts,
@@ -82,6 +42,7 @@ export function researchReviewSummary(project: ShortVideoProject) {
     unresolvedUncertainties,
     completedSources,
     allSourcesProcessed,
+    sourceIssues,
     ready: allSourcesProcessed
       && keyFacts.length > 0
       && pendingFacts.length === 0

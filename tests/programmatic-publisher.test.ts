@@ -30,7 +30,9 @@ function args(platform: ProgrammaticPublisherPlatform, extras: Record<string, un
 
 test('maps VideoBrief platform labels to social-auto-upload platform ids', () => {
   assert.equal(normalizePublisherPlatform('B站'), 'bilibili');
-  assert.equal(normalizePublisherPlatform('小红书'), 'xiaohongshu');
+  for (const value of ['小红书', ' XiaoHongShu ', 'xhs']) {
+    assert.throws(() => normalizePublisherPlatform(value), /仅限人工/);
+  }
   assert.equal(normalizePublisherPlatform('抖音'), 'douyin');
   assert.equal(normalizePublisherPlatform('视频号'), 'tencent');
   assert.equal(normalizePublisherPlatform('YouTube'), 'youtube');
@@ -38,7 +40,7 @@ test('maps VideoBrief platform labels to social-auto-upload platform ids', () =>
 });
 
 test('builds argv without shell interpolation for all supported uploaders', () => {
-  for (const platform of ['bilibili', 'douyin', 'xiaohongshu', 'tencent', 'youtube'] as const) {
+  for (const platform of ['bilibili', 'douyin', 'tencent', 'youtube'] as const) {
     const value = args(platform);
     assert.deepEqual(value.slice(0, 2), [platform, 'upload-video']);
     assert.equal(value[value.indexOf('--title') + 1], copy.title);
@@ -50,7 +52,7 @@ test('builds argv without shell interpolation for all supported uploaders', () =
 
 test('passes supported schedules and rejects unsupported YouTube scheduling', () => {
   assert.ok(args('douyin', { schedule: '2026-08-17 19:30' }).includes('--schedule'));
-  assert.ok(args('xiaohongshu', { schedule: '2026-08-17 19:30' }).includes('--schedule'));
+  assert.throws(() => args('xiaohongshu' as ProgrammaticPublisherPlatform), /仅限人工/);
   assert.ok(args('tencent', { schedule: '2026-08-17 19:30' }).includes('--schedule'));
   assert.ok(args('bilibili', { schedule: '2026-08-17 19:30' }).includes('--schedule'));
   assert.throws(

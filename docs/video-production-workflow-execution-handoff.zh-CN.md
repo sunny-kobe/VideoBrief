@@ -1,5 +1,7 @@
 # Handoff：执行 VideoBrief AI 视频生产流水线
 
+> 历史实施记录，不是现行操作指令。分支、提交、模型及阶段结论均为当时快照。继续前按 `AGENTS.md` 核验实际状态，自营调研按[当前手册](self-owned-explainer-production-playbook.zh-CN.md)执行。
+
 ## Goal
 
 按照 `docs/video-production-workflow-and-roadmap.zh-CN.md` 实现 VideoBrief 的完整个人视频生产流水线。先完成自助项目闭环，再逐步接入多来源理解、AI 策划、真实候选画面和完整导出；不要把某一种内容题材重新写成产品身份。
@@ -28,7 +30,7 @@
 - 来源理解允许保留 proposed 主张，但当前自动生产不会把未确认关键主张送入正式叙事或越过研究 Gate，也不会提升 rights、publication 或 market 状态。
 - 素材步骤现直接显示图片和视频缩略预览；点击图片打开大图弹窗，点击视频打开原生播放器弹窗，Markdown、文本和音频仍使用各自的内容预览。
 - 高级详情保留 5 步：素材与核验、脚本、画面、字幕、导出。原独立 Research/审核入口已并入“素材与核验”；默认只核验 Brief 相关的关键主张和高风险问题，视觉元数据与补充提取折叠保留。核验页和事实引用均显示真实素材名称，返回素材库后保留同一 `source`，旧 `view=research` 深链继续兼容。
-- `ResearchFact` 现区分 `claim/visual_metadata`、`required/supporting/reference` 和 Brief 相关度；uncertainty 记录风险级别与核验优先级。新来源理解会结合 Creative Brief 分类，每份来源最多保留 3 条 required 主张和 2 条 required 高风险问题；项目级默认关键队列最多 12 条主张、6 条问题。
+- `ResearchFact` 现区分 `claim/visual_metadata`、`required/supporting/reference` 和 Brief 相关度；uncertainty 记录风险级别与核验优先级。新来源理解会结合 Creative Brief 分类，每份来源最多保留 3 条 required 主张和 2 条 required 高风险问题；旧版项目级队列曾截断显示。现行审核覆盖全部关键主张和必审高风险项，短片的 12 条预算只限制模型事实输入。
 - 策划 Gate 和正式 AI 叙事输入已统一使用关键队列：只有 confirmed 关键主张进入脚本，未解决高风险问题会阻断重新生成；完整提取结果仍保留在 `project.json`，用户可以手动把任意结果设为关键或降为参考。
 - 首次用户路径的问题、修复和浏览器证据记录在 `docs/video-production-user-journey-acceptance.zh-CN.md`。
 - 素材核验页直接展示并切换 canonical source：视频、图片、Markdown、文本和音频都可在同页核验，当前 `source` 写入 URL，刷新和事实引用跳转可恢复到同一来源。AIFF 等浏览器不能直接解码的本地音频会生成只读 WAV 预览缓存，原文件和 `project.json` 引用不变。

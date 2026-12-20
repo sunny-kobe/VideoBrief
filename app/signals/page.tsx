@@ -14,7 +14,7 @@ export default function DailySignalsPage() {
           </a>
           <div>
             <p className="text-xs font-extrabold text-emerald-700">DAILY SIGNALS</p>
-            <h1 className="text-lg font-extrabold">每日候选命题</h1>
+            <h1 className="text-lg font-extrabold">AI 工具线索</h1>
           </div>
         </div>
       </header>

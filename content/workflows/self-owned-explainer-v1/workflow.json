@@ -1,65 +1,47 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "self-owned-explainer-v1",
-  "label": "自营解释型内容",
-  "title": "下一阶段命题调研",
-  "direction": "日常有因：从一个日常反常现象，追到最后谁得利、谁付钱、哪条规则在起作用。",
+  "label": "日常有因",
+  "title": "选题调研",
+  "direction": "像《听见一座楼梯》那样，先让观众猜一次。看到或听到关键变化后，再试一次，能发现什么？",
   "kickoffPromptPath": "content/workflows/self-owned-explainer-v1/kickoff-prompt.zh-CN.md",
   "playbookPath": "docs/self-owned-explainer-production-playbook.zh-CN.md",
-  "styleExperimentPath": "content/workflows/self-owned-explainer-v1/style-experiment.json",
-  "performanceReviewPath": "docs/self-owned-video-format-direction-review-20260825.zh-CN.md",
   "stages": [
     {
-      "id": "published-review",
-      "label": "发布复盘",
+      "id": "discovery",
+      "label": "找能参与的一幕",
       "gate": "",
-      "description": "读取已发布内容的同口径数据、评论问题、平台实际封面和证据缺口，不把发布等同于验证。"
+      "description": "从好作品、真实处境或有趣现象出发。观众不用懂术语，就能猜、听、看或做选择。"
     },
     {
-      "id": "audience-research",
-      "label": "受众问题",
+      "id": "feed-test",
+      "label": "设计对照与高潮",
       "gate": "",
-      "description": "以 B站为主核验近期真实问题、相似内容表现、连续悬念结构与中文同质化。"
+      "description": "开场让人作判断，中段改变一个条件，最后回到同一幕，让观众亲自发现差别。"
     },
     {
-      "id": "candidate-pool",
-      "label": "开放候选池",
+      "id": "evidence",
+      "label": "核对承诺",
       "gate": "",
-      "description": "提出 8-12 个可核验且能归入动作谜题或利益冲突格式的命题。"
-    },
-    {
-      "id": "finalist-review",
-      "label": "三题核验",
-      "gate": "",
-      "description": "为 3 个入围题核验一手资料、动态素材、权利、同质化和叙事可行性。"
-    },
-    {
-      "id": "recommendation",
-      "label": "唯一推荐",
-      "gate": "",
-      "description": "只推荐一个下一题，说明验证目标以及不优先另外两题的原因。"
+      "description": "核对一手证据、反例与受众信号，确认画面和声音能兑现标题、封面的承诺。"
     },
     {
       "id": "topic-gate",
-      "label": "命题批准",
+      "label": "决定是否推荐",
       "gate": "Topic Gate",
-      "description": "停在命题批准；生产、渲染和发布必须在后续任务中另行启动。"
+      "description": "可以不推荐。用户选定命题后，制作仍需另行授权。"
     }
   ],
   "samples": [
     {
       "projectId": "eu-tethered-caps-explainer-20260805",
-      "topicScore": 38,
-      "topicScoreMax": 40,
-      "role": "首发候选",
+      "role": "开场动作参考",
       "learning": "从连体瓶盖理解法规如何进入产品设计，并同时改变生产线和使用体验。"
     },
     {
       "projectId": "ride-hailing-fixed-fare-explainer-20260817",
-      "topicScore": 36,
-      "topicScoreMax": 40,
-      "role": "利益冲突正向信号",
-      "learning": "一口价题的相对深看和讨论信号支持继续验证谁承担时间、金钱与风险，但旧版过早揭底且审计语言过多。"
+      "role": "成本分配参考",
+      "learning": "比较乘客付出的车费与司机花费的时间。旧稿过早揭底；不能据此推断同类题目有需求。"
     }
   ]
 }

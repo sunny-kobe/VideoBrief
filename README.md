@@ -19,6 +19,12 @@ VideoBrief is not defined by one content category. Product explainers, software 
 
 It is also not a transcript-first summarizer, a video reposting tool or an autonomous publishing system. Codex prepares and assembles the production draft through the canonical project; the user retains final control through conversation with Codex and explicit publication decisions. Once a platform target is explicitly approved, VideoBrief can perform account checks, uploads, scheduling and state updates only where current platform rules and account evidence permit automation. Manual-only targets stop at a reviewed handoff package; Xiaohongshu is manual-only from 2026-08-20 after an account enforcement incident tied to automated account operation.
 
+## 日常有因｜自营选题
+
+默认以《听见一座楼梯》为创作参考：[先让观众亲自试，再让画面和声音揭晓](docs/self-owned-explainer-production-playbook.zh-CN.md#体验式知识短片)。这是自营风格偏好，不是其他模板的限制。
+
+问“最近有什么新命题”时，使用[选题提示词](content/workflows/self-owned-explainer-v1/kickoff-prompt.zh-CN.md)和[自营手册](docs/self-owned-explainer-production-playbook.zh-CN.md)。`/showcase` 提供同一份提示词，历史样片只供制作参考。可以不推荐，停在 Topic Gate，不自动立项。生产按实际简报执行；命题、研究、真人审片和发布分别决策。
+
 ## Product Documents
 
 - Canonical product workflow and roadmap: [`docs/video-production-workflow-and-roadmap.zh-CN.md`](docs/video-production-workflow-and-roadmap.zh-CN.md)
@@ -143,7 +149,7 @@ http://127.0.0.1:3100
 
 The default list hides archived projects. Archive and restore do not change the production or package fingerprints. Deletion is not a filename search: the server plans only canonical project paths, rendition outputs, declared manifest/review evidence and exact project directories under an allowlist. Shared caches, models and voice caches remain outside that boundary.
 
-The self-owned explainer workflow, reusable kickoff prompt and current audience samples are aggregated at:
+The self-owned explainer workflow, reusable kickoff prompt and historical audience samples are aggregated at:
 
 ```text
 http://127.0.0.1:3100/showcase
@@ -157,7 +163,9 @@ The old research-note page remains available only as legacy component reference:
 http://127.0.0.1:3100/notes/andrew-ng-ai-for-any-business
 ```
 
-## Daily Signal Workflow
+## AI 工具线索（独立开发者模板）
+
+`/signals` 只整理开发者来源，不衡量自营观众兴趣。扫描无匹配也可正常完成；日期和评分以当次扫描为准。批准会建本地横版项目并采集候选，许可元数据仍需人工核对。
 
 Open the candidate list at `http://127.0.0.1:3100/signals`, or run the same local flow from the terminal:
 

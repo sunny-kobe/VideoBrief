@@ -65,11 +65,8 @@ export interface ProjectDisplayDecision {
 
 const activeQueueStates = new Set(['queued', 'running', 'cancelling']);
 
-function rejectedApproval(project: ShortVideoProject) {
+function rejectedPublication(project: ShortVideoProject) {
   const approvals: Array<[string, WorkflowApproval]> = [
-    ['命题 Gate', project.workflow.topicApproval],
-    ['研究 Gate', project.workflow.researchApproval],
-    ['Delivery Gate', project.workflow.deliveryApproval],
     ['发布 Gate', project.workflow.publication.approval],
     ...(project.workflow.publicationTargets ?? []).map(
       (target) => [`${target.platform} 发布 Gate`, target.approval] as [string, WorkflowApproval],
@@ -94,7 +91,8 @@ export function deriveProjectDisplayStage(input: ProjectDisplayStageInput): Proj
     return { stage: 'archived', issue: '', nextAction: '查看归档项目', nextWorkflowStage: next?.id ?? null };
   }
 
-  const rejected = rejectedApproval(project);
+  // Revision-bound topic, research and delivery rejections are evaluated by the snapshot.
+  const rejected = rejectedPublication(project);
   const blockedStage = workflowStages.find((stage) => stage.status === 'blocked');
   const failedQueue = queues.find((queue) => queue.state === 'failed');
   const failedSource = project.sources.find((source) => source.processing.status === 'failed');

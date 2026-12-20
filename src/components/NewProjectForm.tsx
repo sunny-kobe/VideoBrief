@@ -71,7 +71,7 @@ export default function NewProjectForm() {
             <p className="mt-2 text-sm leading-relaxed text-slate-600">先定义目标和受众。创建后会进入素材导入，不会立即生成或发布视频。</p>
           </div>
           <div className="space-y-4 p-5">
-            <label className="block"><span className="text-xs font-bold text-slate-600">项目标题</span><input className={fieldClass} name="title" placeholder="例如：3 分钟产品功能介绍…" required /></label>
+            <label className="block"><span className="text-xs font-bold text-slate-600">项目标题</span><input className={fieldClass} name="title" placeholder="例如：一句晚安，怎么穿过太平洋？" required /></label>
             <label className="block"><span className="text-xs font-bold text-slate-600">你希望观众看完后知道什么？</span><textarea className={`${fieldClass} min-h-24 resize-y`} name="objective" placeholder="例如：理解产品如何把本地资料整理成可编辑视频…" required /></label>
             <label className="block"><span className="text-xs font-bold text-slate-600">必须讲清楚的核心观点</span><textarea className={`${fieldClass} min-h-24 resize-y`} name="coreMessage" placeholder="例如：AI 准备草案，事实和发布仍由用户确认…" required /></label>
             <label className="block"><span className="text-xs font-bold text-slate-600">主要观众</span><input className={fieldClass} name="audience" placeholder="例如：第一次使用产品的个人创作者…" required /></label>

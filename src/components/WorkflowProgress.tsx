@@ -22,12 +22,14 @@ import type {
   WorkflowStage,
   ProductionWorkflowAutomaticFailure,
 } from '@/src/productionWorkflow';
+import { automaticPlatform, canStartUpload, hasSubmission } from '@/src/publicationPolicy';
 import type { ShortVideoProject } from '@/src/shortVideoBrief';
 
 interface WorkflowResponse {
   project: ShortVideoProject;
   workflow: {
     stages: WorkflowStage[];
+    research: { ready: boolean };
     next: WorkflowStage | null;
     automaticAction: ProductionWorkflowAutomaticAction | null;
     runtime: WorkflowRuntimeEvidence;
@@ -154,16 +156,20 @@ export default function WorkflowProgress({
   }
 
   const nextStage = payload?.workflow.next ?? null;
+  const canApprove = nextStage?.id === 'topic' || nextStage?.status === 'ready'
+    || (nextStage?.id === 'research' && payload?.workflow.research.ready);
   const automaticAction = payload?.workflow.automaticAction ?? null;
   const activity = payload?.workflow.activity ?? null;
   const workflowFailure = payload?.workflow.failure ?? null;
   const publicationTargets = payload?.project.workflow.publicationTargets ?? [];
   const activeTargetId = selectedTargetId || publicationTargets[0]?.id || '';
   const activeTarget = publicationTargets.find((target) => target.id === activeTargetId) ?? null;
-  const canAddPublicationTarget = Boolean(payload?.workflow.runtime.packageReady)
+  const manualOnly = activeTarget && !automaticPlatform(activeTarget.platform || activeTarget.id);
+  const canAddPublicationTarget = payload?.workflow.stages.some(stage => stage.id === 'package' && stage.status === 'completed')
     && payload?.project.rights_status === 'cleared';
   const hasMarketEvidence = Boolean(payload?.project.workflow.market.evidence.length);
   const decisionReady = decidedBy.trim().length > 0 && note.trim().length >= 12;
+  const gateDecisionReady = nextStage?.id === 'acceptance' ? Boolean(decidedBy.trim()) : decisionReady;
 
   if (!payload && !error) {
     return <p className="flex items-center gap-2 border-t border-slate-200 px-4 py-3 text-xs text-slate-500"><LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />读取生产流程</p>;
@@ -213,10 +219,10 @@ export default function WorkflowProgress({
 
         {nextStage && ['topic', 'research', 'acceptance'].includes(nextStage.id) ? <div className="grid gap-2 sm:grid-cols-[180px_minmax(0,1fr)_auto]">
           <input className="h-9 rounded-md border border-slate-300 px-3 text-xs" aria-label="人工批准者" placeholder="人工批准者" value={decidedBy} onChange={(event) => setDecidedBy(event.target.value)} />
-          <input className="h-9 rounded-md border border-slate-300 px-3 text-xs" aria-label="决策说明" placeholder="决策说明（至少 12 字）" value={note} onChange={(event) => setNote(event.target.value)} />
+          <input className="h-9 rounded-md border border-slate-300 px-3 text-xs" aria-label="决策说明" placeholder={nextStage.id === 'acceptance' ? '审片意见（可选）' : '决策说明（至少 12 字）'} value={note} onChange={(event) => setNote(event.target.value)} />
           <div className="flex gap-2">
-            <button className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-700 px-3 text-xs font-extrabold text-white disabled:bg-slate-400" type="button" disabled={Boolean(busy) || !decisionReady || nextStage.status !== 'ready' && nextStage.id !== 'topic'} onClick={() => void submitAction({ type: nextStage.id === 'topic' ? 'approve_topic' : nextStage.id === 'research' ? 'approve_research' : 'approve_delivery', decidedBy, note }, '批准当前 Gate')}><Check aria-hidden="true" className="h-3.5 w-3.5" />批准</button>
-            <button className="inline-flex h-9 items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 text-xs font-extrabold text-rose-700 disabled:opacity-40" type="button" disabled={Boolean(busy) || !decisionReady} onClick={() => void submitAction({ type: nextStage.id === 'topic' ? 'reject_topic' : nextStage.id === 'research' ? 'reject_research' : 'reject_delivery', decidedBy, note }, '退回当前 Gate')}><X aria-hidden="true" className="h-3.5 w-3.5" />退回</button>
+            <button className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-700 px-3 text-xs font-extrabold text-white disabled:bg-slate-400" type="button" disabled={Boolean(busy) || !gateDecisionReady || !canApprove} onClick={() => void submitAction({ type: nextStage.id === 'topic' ? 'approve_topic' : nextStage.id === 'research' ? 'approve_research' : 'approve_delivery', decidedBy, note }, '批准当前 Gate')}><Check aria-hidden="true" className="h-3.5 w-3.5" />批准</button>
+            <button className="inline-flex h-9 items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 text-xs font-extrabold text-rose-700 disabled:opacity-40" type="button" disabled={Boolean(busy) || !gateDecisionReady} onClick={() => void submitAction({ type: nextStage.id === 'topic' ? 'reject_topic' : nextStage.id === 'research' ? 'reject_research' : 'reject_delivery', decidedBy, note }, '退回当前 Gate')}><X aria-hidden="true" className="h-3.5 w-3.5" />退回</button>
           </div>
         </div> : null}
 
@@ -234,12 +240,14 @@ export default function WorkflowProgress({
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <select className="h-9 rounded-md border border-slate-300 bg-white px-3 text-xs" aria-label="发布目标" value={activeTargetId} onChange={(event) => setSelectedTargetId(event.target.value)}>{publicationTargets.map((target) => <option key={target.id} value={target.id}>{target.platform}</option>)}</select>
+            {manualOnly ? <p className="text-xs font-bold text-amber-800 sm:col-span-2 lg:col-span-3 xl:col-span-4">仅限真人在官方入口操作。完成后记录结果，不执行登录、上传或采集。</p> : <>
             <input className="h-9 rounded-md border border-slate-300 px-3 text-xs" aria-label="发布账号" placeholder="发布账号" value={publicationAccount} onChange={(event) => setPublicationAccount(event.target.value)} />
             <input className="h-9 rounded-md border border-slate-300 px-3 text-xs" type="datetime-local" aria-label="定时发布时间" value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} />
             <button className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-extrabold text-slate-700 disabled:opacity-40" type="button" disabled={Boolean(busy) || !activeTarget || !publicationAccount.trim()} onClick={() => void post(`/api/projects/${encodeURIComponent(projectId)}/publication`, { action: 'check', targetId: activeTargetId, accountName: publicationAccount }, `检查 ${activeTarget?.platform ?? '平台'} 登录态`)}><RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />检查登录</button>
             <button className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-extrabold text-slate-700 disabled:opacity-40" type="button" disabled={Boolean(busy) || !activeTarget || !publicationAccount.trim()} onClick={() => void post(`/api/projects/${encodeURIComponent(projectId)}/publication`, { action: 'login', targetId: activeTargetId, accountName: publicationAccount }, `启动 ${activeTarget?.platform ?? '平台'} 程序登录`)}><UserRound aria-hidden="true" className="h-3.5 w-3.5" />程序登录</button>
-            <button className="inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-950 px-3 text-xs font-extrabold text-white disabled:bg-slate-400" type="button" disabled={Boolean(busy) || !activeTarget || !publicationAccount.trim() || ['pending', 'uploading', 'published', 'rejected'].includes(activeTarget.status)} onClick={() => void post(`/api/projects/${encodeURIComponent(projectId)}/publication`, { action: 'publish', targetId: activeTargetId, accountName: publicationAccount, schedule: scheduledAt ? new Date(scheduledAt).toISOString() : '' }, scheduledAt ? `程序排期 ${activeTarget?.platform ?? '平台'}` : `程序发布 ${activeTarget?.platform ?? '平台'}`)}><Play aria-hidden="true" className="h-3.5 w-3.5" />{scheduledAt ? '程序排期' : '程序发布'}</button>
-            <button className="inline-flex h-9 items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 text-xs font-extrabold text-rose-700 disabled:opacity-40" type="button" disabled={Boolean(busy) || !activeTarget || activeTarget.status === 'published' || !decisionReady} onClick={() => void submitAction({ type: 'reject_publication', targetId: activeTargetId, decidedBy, note }, `退回 ${activeTarget?.platform ?? '平台'} 发布`)}><X aria-hidden="true" className="h-3.5 w-3.5" />退回</button>
+            <button className="inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-950 px-3 text-xs font-extrabold text-white disabled:bg-slate-400" type="button" disabled={Boolean(busy) || !activeTarget || !publicationAccount.trim() || !canAddPublicationTarget || !canStartUpload(activeTarget.status)} onClick={() => void post(`/api/projects/${encodeURIComponent(projectId)}/publication`, { action: 'publish', targetId: activeTargetId, accountName: publicationAccount, schedule: scheduledAt ? new Date(scheduledAt).toISOString() : '' }, scheduledAt ? `程序排期 ${activeTarget?.platform ?? '平台'}` : `程序发布 ${activeTarget?.platform ?? '平台'}`)}><Play aria-hidden="true" className="h-3.5 w-3.5" />{scheduledAt ? '程序排期' : '程序发布'}</button>
+            </>}
+            <button className="inline-flex h-9 items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 text-xs font-extrabold text-rose-700 disabled:opacity-40" type="button" disabled={Boolean(busy) || !activeTarget || hasSubmission(activeTarget.status) || !decisionReady} onClick={() => void submitAction({ type: 'reject_publication', targetId: activeTargetId, decidedBy, note }, `退回 ${activeTarget?.platform ?? '平台'} 发布`)}><X aria-hidden="true" className="h-3.5 w-3.5" />退回</button>
           </div>
           {activeTarget?.lastError ? <p className="mt-2 border-l-2 border-rose-500 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">{activeTarget.lastError}</p> : null}
         </div> : null}

@@ -56,3 +56,11 @@ test('topic preflight keeps source coverage and material feasibility separate fr
   assert.equal(preflight.recommendation, 'manual_review');
   assert.match(preflight.risks.join('；'), /交叉核验|来源缺口/);
 });
+
+test('unknown or future dates cannot earn freshness points or a 48-hour claim', () => {
+  for (const publishedAt of ['', 'not a date', '2026-07-20T00:00:00Z']) {
+    const [candidate] = rankSignalSources([source({ publishedAt })], { now });
+    assert.equal(candidate.score.recency, 0);
+    assert.doesNotMatch(buildTopicPreflight(candidate).strengths.join(' '), /48/);
+  }
+});

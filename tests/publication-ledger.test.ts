@@ -4,7 +4,7 @@ import test from 'node:test';
 import {
   parseDouyinWorkList,
   parseTencentPostList,
-  parseXiaohongshuNotes,
+  automaticMetricTargets,
   parseYoutubeStudioRows,
 } from '../src/publicationLedger';
 
@@ -23,15 +23,12 @@ test('parses Douyin work metrics without losing zero values', () => {
   assert.equal(result.effectiveDescription, '测试标题 #标签');
 });
 
-test('parses Xiaohongshu note metrics and effective truncated title', () => {
-  const [result] = parseXiaohongshuNotes({
-    data: { notes: [{
-      id: 'xhs-01', display_title: '平台截断标题', view_count: 178, likes: 6,
-      comments_count: 0, shared_count: 0, collected_count: 3,
-    }] },
-  }, observedAt);
-  assert.equal(result.effectiveTitle, '平台截断标题');
-  assert.equal(result.snapshot.favoriteCount, 3);
+test('manual-only platforms are excluded from automatic collection, also in mixed ledgers', () => {
+  const targets = ['小红书', 'XiaoHongShu', 'B站', 'unknown'].map(platform => ({
+    platform, status: 'published', externalId: 'test-01',
+  })) as Parameters<typeof automaticMetricTargets>[0];
+  assert.deepEqual(automaticMetricTargets(targets).map(item => item.platform), ['bilibili']);
+  assert.deepEqual(automaticMetricTargets(targets.slice(0, 2)), []);
 });
 
 test('parses Tencent published-state metrics while preserving absent public URL semantics', () => {

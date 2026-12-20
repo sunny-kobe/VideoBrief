@@ -54,19 +54,9 @@ VideoBrief 是一套本地优先、由创作目标驱动的个人 AI 视频生�
 
 ### 3.3 当前自营内容定位
 
-当前自营账号的默认编辑方向是：
+「日常有因」默认采用[体验式知识短片](self-owned-explainer-production-playbook.zh-CN.md#体验式知识短片)的创作方法。先设计观众能亲自参与的一幕，再确定标题、声音和画面。产品、商业和互联网之外，也可从科学、音乐和感知等常青现象出发。一手资料支撑事实，不以新闻时效、素材比例、固定悬念或题型配额决定入选。
 
-> 用公开影像和一手资料，讲清全球产品、商业和互联网现象为什么发生、怎样运转、会影响谁。
-
-这是一条素材驱动的解释型视频路线。视频从普通观众能理解的产品变化、商业机制、互联网现象、日常系统问题或知识命题出发，以一手资料建立事实基础，并优先用公开动态影像呈现真实对象和过程，再通过原创中文叙事讲清因果、运行方式、适用边界与影响对象。选题不从 VideoBrief 旧项目反推，不以 AI、开发工作流、失败复盘或制作过程为默认主题；只有当前命题确实涉及这些内容时才使用。
-
-公开影像是默认优先项，不是僵硬的逐幕配额。找不到直接素材、直接素材不适合展示或抽象知识无法由实拍清晰表达时，可以使用语义相关的真实素材、静态图、原创信息层或 AI 生成画面。事实仍须由可追溯的一手资料支撑；替代画面只承担与其实际内容一致的情境、机制、类比或氛围角色，不能伪装成特定人物、产品、事件或结果的真实记录。每个项目在内部素材清单和审片证据中记录画面角色、替代理由、权利状态及 AI 生成或合成状态，不把这些生产说明强行写进面向观众的叙事。
-
-该定位指导当前自营账号的选题、研究和成片判断，但不把 VideoBrief 产品本身限制为单一内容类别。其他用户仍可通过不同 Creative Brief 使用相同生产流水线制作其他题材。
-
-自 2026-08-25 起，自营账号用四条视频临时验证更窄的观众承诺：“从一个日常反常现象，追到最后谁得利、谁付钱、哪条规则在起作用。”实验分别使用 `45-75 秒`动作谜题和 `180-300 秒`利益冲突两种格式，不再把所有命题压进统一 `60-85 秒`模板。该承诺和格式在完成四条并复盘前仍属于市场假设，不回写为 VideoBrief 的通用题材限制。
-
-下一阶段命题调研、开放候选池、Topic Gate，以及命题批准后的正式生产和 Delivery Gate，统一记录在 `docs/self-owned-explainer-production-playbook.zh-CN.md`。`content/workflows/self-owned-explainer-v1/` 中的启动提示词只负责发布复盘、候选核验和唯一推荐，并停在 Topic Gate；canonical production 必须另开任务并获得明确授权。
+当前编辑与交接规则见[自营手册](self-owned-explainer-production-playbook.zh-CN.md)。`/showcase` 与会话共用启动提示词；可不推荐，止于 Topic Gate。历史风格实验已归档，开发者线索扫描不代表自营选题。制作与发布分别授权，不改变通用工作台的题材边界。
 
 ### 3.4 当前技术样例
 
@@ -186,7 +176,7 @@ canonical project 的 `lifecycle` 只记录 `active/archived`、归档时间、�
 
 任何事实都应保留 source reference，不能只留下脱离来源的 AI 总结。
 
-研究 Gate 还要确认每条事实如何服务当前教学命题，并区分核心主张、解释性示例、实验佐证和暂不使用的章节内容。来源内容很多时，只保留讲清当前学习目标所必需的证据。
+教学简报的研究 Gate 还要确认每条事实如何服务当前教学命题，并区分核心主张、解释性示例、实验佐证和暂不使用的章节内容。来源内容很多时，只保留讲清当前学习目标所必需的证据。
 
 ### Step 4：原创叙事与脚本策划
 
@@ -284,20 +274,20 @@ project snapshot
 
 同一项目可维护多个 `workflow.publicationTargets[]`。每个平台目标独立绑定当前 video/package 指纹，并按 `approved -> uploading -> submitted/scheduled -> published` 记录批准、程序运行、投稿、排期、稿件号、真实 URL 和时间；程序失败记为 `failed`，退回记为 `rejected`。目标同时保存实际请求的 `copySnapshot`、平台后台观察到的展示文案，以及可追加的 `metricSnapshots[]`。播放、点赞等未知值必须记为 `null`，不能用 `0` 代替；历史快照不得被最新数字覆盖。`submitted` 只说明程序完成平台投稿，`scheduled` 只说明平台已接收稿件并安排未来发布时间，两者都不能提升为 `published`；只有发布时间已经发生且公开 URL 可核验时，才能记录发布事实。视频号等平台若后台明确显示已发表但没有稳定匿名公开 URL，应把后台事实写入指标快照和备注，同时保留 `submitted`，不得伪造公开链接。旧的 `workflow.publication` 继续作为主平台摘要，供历史项目和现有调用兼容。
 
-当前程序化适配器使用项目本地安装的 `social-auto-upload`，代码层存在 B站、抖音、小红书、视频号和 YouTube 适配器，但“存在适配器”不代表平台允许使用。自 2026-08-20 起，小红书被固定列为人工发布平台，禁止调用该适配器及任何浏览器自动化执行登录检查、发布、查看或指标采集。其他平台的统一入口为：
+当前程序化适配器使用项目本地安装的 `social-auto-upload`，本项目仅允许 B站、抖音、视频号和 YouTube 进入自动适配路径，但“存在适配器”不代表平台允许使用。自 2026-08-20 起，小红书被固定列为人工发布平台，不提供其账号检查、登录、上传、自动排期或采集路径；保留人工交接与本地记录。自动采集跳过非适配目标；不覆盖已有投稿、排期或公开记录。其他平台的统一入口为：
 
 ```bash
 npm run project:publish -- --action=check --platform=视频号 --account=daily-cause
 npm run project:publish -- --action=login --platform=视频号 --account=daily-cause
 npm run project:publish -- --project=<project-id> --target=<target-id> --account=daily-cause --dry-run
 npm run project:publish -- --project=<project-id> --target=<target-id> --account=daily-cause
-npm run project:publish -- --project=<project-id> --target=<target-id> --account=daily-cause --schedule="2026-08-17 19:30"
+npm run project:publish -- --project=<project-id> --target=<target-id> --account=daily-cause --schedule="<未来日期 YYYY-MM-DD HH:mm>"
 npm run project:publication-ledger -- --projects=<project-id-1>,<project-id-2> --account=daily-cause --skip-collect
 ```
 
 `--dry-run` 只验证 Gate、导出包和参数映射，不访问平台。真实执行前先做账号 `check`；登录失效时必须通过同一入口运行 `login`。上传日志和脱敏运行记录写入对应导出目录的 `publication-runs/`。允许自动采集的平台可以复用账号登录态，把平台数据回写 canonical projects，并从这些项目派生 `output/publication-ledger.json` 和 `output/publication-ledger.md`；派生台账不得反向成为第二份事实源。涉及小红书账号时，`project:publication-ledger` 必须使用 `--skip-collect`，只从人工录入的 canonical 数据生成台账。当前上游 YouTube 适配器不支持定时发布，程序必须明确拒绝该组合，不得伪造排期状态。
 
-多平台流程不等于同稿铺量。自营账号前 30 天只选择 1-2 个主平台，每个平台分别复核标题、封面、正文密度、AIGC 标识、必要署名和行动引导。标题与简介是面向观众的创作者文案，不是生产审计报告；模型、声音、工作流、剪辑和素材审核记录留在内部，AIGC 信息优先走平台专用声明字段。只有许可证强制要求的内容才以最短“素材鸣谢”进入正文。平台规则与上传能力会变化，正式接入上传适配器前必须以当日官方规则和真实账号能力复核，不把记忆中的规格写成固定事实。
+多平台流程不等于同稿铺量。自营账号只处理本轮明确批准的平台，每个平台分别复核标题、封面、正文密度、AIGC 标识、必要署名和行动引导。标题与简介是面向观众的创作者文案，不是生产审计报告；模型、声音、工作流、剪辑和素材审核记录留在内部，AIGC 信息优先走平台专用声明字段。只有许可证强制要求的内容才以最短“素材鸣谢”进入正文。平台规则与上传能力会变化，正式接入上传适配器前必须以当日官方规则和真实账号能力复核，不把记忆中的规格写成固定事实。
 
 ### Step 10：复盘与模板沉淀
 
@@ -512,4 +502,4 @@ market_status
 
 > 在不修改代码来适配具体题材的前提下，用户把 creative brief、自有或已确认可用的混合资料交给 Codex，由 Codex 操作 AI 流水线生成成片；用户只需在网页观看结果并继续向 Codex 提出修改，最终得到来源可追溯、权利状态清晰且通过技术 proof 的原创短视频项目。
 
-当前自营账号已经选定上述素材驱动的解释型内容方向，用于指导真实 dogfood 和外部内容验证；它不是 VideoBrief 通用生产能力的产品边界。在核心生产目标完成前，对外 buyer 和商业模式仍不是 VideoBrief 的阻塞项。
+当前自营账号已经选定上述观众问题驱动的解释型内容方向，用于指导真实 dogfood 和外部内容验证；它不是 VideoBrief 通用生产能力的产品边界。在核心生产目标完成前，对外 buyer 和商业模式仍不是 VideoBrief 的阻塞项。

@@ -13,6 +13,7 @@ import {
   researchGateReadiness as researchGateReadinessContract,
   topicApprovalFingerprint,
 } from '../scripts/lib/production-workflow-contract.mjs';
+import { automaticPlatform, canStartUpload, hasSubmission, normalizePublisherPlatform } from './publicationPolicy';
 import { sceneSelectionReadiness } from './productionReadiness';
 import { materialQualityGateReadiness } from '../scripts/lib/material-quality-gate.mjs';
 
@@ -267,7 +268,7 @@ export function applyProductionWorkflowAction(
     return next;
   }
 
-  if (!approvalIsCurrent(project.workflow.researchApproval, research.fingerprint)) {
+  if (!research.ready || !approvalIsCurrent(project.workflow.researchApproval, research.fingerprint)) {
     throw new Error('关键事实或研究输入尚未通过当前版本的人工 Gate。');
   }
   const material = materialGateReadiness(project);
@@ -275,15 +276,19 @@ export function applyProductionWorkflowAction(
     throw new Error(`素材与权利边界 Gate 未通过：${material.issues.join('；')}`);
   }
 
-  if (action.type === 'approve_delivery') {
+  if (action.type === 'approve_delivery' || action.type === 'approve_publication' || action.type === 'start_publication_upload') {
     const shots = sceneSelectionReadiness(project.scenes, project.materialReview.approvedSourceIds);
     const materialQuality = materialQualityGateReadiness(project);
     if (!project.scenes.some((scene) => scene.enabled) || !shots.ready || !materialQuality.ready) {
       throw new Error(`镜头语义与素材质量 Gate 未通过：${shots.reason || materialQuality.issues.join('；') || '没有启用的成片场景。'}`);
     }
-    if (!runtime.acceptancePassed || runtime.renderState !== 'ready' || !runtime.videoSha256) {
+    if (project.rights_status === 'blocked') throw new Error('存在禁止使用的素材。');
+    if (!hasNarrative(project)) throw new Error('尚未应用当前叙事。');
+    if (!acceptedVideo(project, runtime)) {
       throw new Error('成片尚未完成技术、语义和桌面/移动浏览器验收。');
     }
+  }
+  if (action.type === 'approve_delivery') {
     next.workflow.deliveryApproval = decision('approved', action.decidedBy, action.note, runtime.videoSha256, now, false);
     return next;
   }
@@ -305,6 +310,9 @@ export function applyProductionWorkflowAction(
     const targets = next.workflow.publicationTargets ?? (next.workflow.publicationTargets = []);
     const targetId = targetIdFor(action.platform.trim(), action.targetId, targets);
     const targetIndex = targets.findIndex((target) => target.id === targetId);
+    if (targetIndex >= 0 && hasSubmission(targets[targetIndex].status)) {
+      throw new Error('不能覆盖上传中、已投稿、已排期或已发布的目标。');
+    }
     const target = emptyPublicationTarget(targetId, action.platform.trim(), approval, runtime);
     if (targetIndex >= 0) targets[targetIndex] = target;
     else targets.push(target);
@@ -333,6 +341,7 @@ export function applyProductionWorkflowAction(
       if (target.status === 'published') {
         throw new Error('已发布的平台目标不能退回；如发生下架，应另行记录平台事实。');
       }
+      if (hasSubmission(target.status)) throw new Error('已开始投稿，不能用退回覆盖平台事实。');
       target.status = 'rejected';
       target.approval = approval;
       target.note = action.note;
@@ -375,7 +384,9 @@ export function applyProductionWorkflowAction(
 
   if (action.type === 'start_publication_upload') {
     const target = currentTarget(project, runtime, action.targetId);
-    if (!['approved', 'submitted', 'scheduled', 'failed'].includes(target.status)) {
+    normalizePublisherPlatform(target.platform || target.id);
+    if (!runtime.packageReady || !runtime.packageSha256
+      || project.rights_status !== 'cleared' || !canStartUpload(target.status)) {
       throw new Error('当前平台目标不能开始程序化上传。');
     }
     const nextTarget = (next.workflow.publicationTargets ?? []).find((item) => item.id === target.id)!;
@@ -411,7 +422,7 @@ export function applyProductionWorkflowAction(
 
   if (action.type === 'record_publication_failure') {
     const target = currentTarget(project, runtime, action.targetId);
-    if (target.lastRunId && target.lastRunId !== action.runId) {
+    if (target.status !== 'uploading' || target.lastRunId !== action.runId) {
       throw new Error('程序化上传失败回执与当前运行不匹配。');
     }
     const nextTarget = (next.workflow.publicationTargets ?? []).find((item) => item.id === target.id)!;
@@ -505,16 +516,35 @@ export function applyProductionWorkflowAction(
   return next;
 }
 
+// Canonical scenes may have been authored directly without a generated narrative version.
+function hasNarrative(project: ShortVideoProject) {
+  return project.scenes.some(scene => scene.enabled && scene.narration.trim());
+}
+
+function acceptedVideo(project: ShortVideoProject, runtime: WorkflowRuntimeEvidence) {
+  return project.technical_status === 'passed' && runtime.renderState === 'ready'
+    && runtime.acceptancePassed && Boolean(runtime.videoSha256.trim());
+}
+
+function rejectionNote(approval: WorkflowApproval, fingerprint: string) {
+  return fingerprint && approval.status === 'rejected' && approval.fingerprint === fingerprint
+    ? approval.note.trim() || '当前版本已被退回，需要重新决策。'
+    : '';
+}
+
 export function productionWorkflowSnapshot(
   project: ShortVideoProject,
   runtime: WorkflowRuntimeEvidence,
 ) {
   const research = researchGateReadiness(project);
-  const topicApproved = approvalIsCurrent(project.workflow.topicApproval, topicApprovalFingerprint(project));
+  const topicFingerprint = topicApprovalFingerprint(project);
+  const topicApproved = approvalIsCurrent(project.workflow.topicApproval, topicFingerprint);
+  const topicRejection = rejectionNote(project.workflow.topicApproval, topicFingerprint);
+  const researchRejection = rejectionNote(project.workflow.researchApproval, research.fingerprint);
   const material = materialGateReadiness(project);
-  const materialsApproved = material.ready;
-  const researchApproved = approvalIsCurrent(project.workflow.researchApproval, research.fingerprint);
-  const narrativeReady = Boolean(project.narrative.activeVersionId && project.scenes.length > 0);
+  const materialsApproved = material.ready && project.rights_status !== 'blocked';
+  const researchApproved = research.ready && approvalIsCurrent(project.workflow.researchApproval, research.fingerprint);
+  const narrativeReady = hasNarrative(project);
   const shotReadiness = sceneSelectionReadiness(project.scenes, project.materialReview.approvedSourceIds);
   const materialQuality = materialQualityGateReadiness(project);
   const shotsReady = project.scenes.some((scene) => scene.enabled)
@@ -522,40 +552,48 @@ export function productionWorkflowSnapshot(
     && materialQuality.ready;
   const technicalReady = project.technical_status === 'passed'
     && !['missing', 'stale', 'unverified'].includes(runtime.renderState);
-  const deliveryApproved = approvalIsCurrent(project.workflow.deliveryApproval, runtime.videoSha256);
-  const deliveryRejected = project.workflow.deliveryApproval.status === 'rejected'
-    && project.workflow.deliveryApproval.fingerprint === runtime.videoSha256;
-  const publicationBinding = `${runtime.videoSha256}:${runtime.packageSha256}`;
-  const publicationTargets = project.workflow.publicationTargets ?? [];
-  const currentPublicationTargets = publicationTargets.filter(
-    (target) => approvalIsCurrent(target.approval, publicationBinding),
-  );
-  const publicationApproved = approvalIsCurrent(project.workflow.publication.approval, publicationBinding)
-    || currentPublicationTargets.some((target) => (
-      ['approved', 'uploading', 'submitted', 'scheduled', 'published', 'failed'].includes(target.status)
-    ));
-  const scheduledTargetCount = currentPublicationTargets.filter((target) => target.status === 'scheduled').length;
-  const publishedTargetCount = publicationTargets.filter((target) => target.status === 'published').length;
-  const publicationReady = deliveryApproved && runtime.packageReady;
-  const publicationBlockedByRights = publicationReady && project.rights_status !== 'cleared';
   const deliveryPrerequisitesReady = topicApproved
     && researchApproved
     && materialsApproved
     && narrativeReady
     && shotsReady
     && technicalReady;
-  const acceptanceReady = deliveryPrerequisitesReady && runtime.acceptancePassed;
+  const acceptanceReady = deliveryPrerequisitesReady && acceptedVideo(project, runtime);
 
+  const deliveryApproved = acceptanceReady && approvalIsCurrent(project.workflow.deliveryApproval, runtime.videoSha256);
+  const deliveryRejected = rejectionNote(project.workflow.deliveryApproval, runtime.videoSha256);
+  const packageReady = deliveryApproved && runtime.packageReady && Boolean(runtime.packageSha256.trim());
+  const publicationBinding = `${runtime.videoSha256}:${runtime.packageSha256}`;
+  const publicationTargets = project.workflow.publicationTargets ?? [];
+  const currentPublicationTargets = publicationTargets.filter(
+    (target) => approvalIsCurrent(target.approval, publicationBinding),
+  );
+  const publicationApproved = packageReady && (approvalIsCurrent(project.workflow.publication.approval, publicationBinding)
+    || currentPublicationTargets.some((target) => (
+      ['approved', 'uploading', 'submitted', 'scheduled', 'published', 'failed'].includes(target.status)
+    )));
+  const scheduledTargetCount = currentPublicationTargets.filter((target) => target.status === 'scheduled').length;
+  const publishedTargetCount = publicationTargets.filter((target) => target.status === 'published').length;
+  const manualOnly = currentPublicationTargets.length > 0 && currentPublicationTargets.every(
+    target => !automaticPlatform(target.platform || target.id),
+  );
+  const publicationBlockedByRights = packageReady && project.rights_status !== 'cleared';
+  const publicationMessage = project.publication_status === 'published'
+    ? `已记录 ${Math.max(1, publishedTargetCount)} 个平台的发布状态。`
+    : publicationBlockedByRights ? `rights_status=${project.rights_status}，不能批准发布。`
+    : scheduledTargetCount > 0 ? `已有 ${scheduledTargetCount} 个平台等待定时发布。`
+    : !publicationApproved ? '等待人工批准平台目标。'
+    : manualOnly ? '仅限真人在官方入口操作，完成后记录结果。' : '按平台授权处理，等待核验公开结果。';
   const stages: WorkflowStage[] = [
-    { id: 'topic', label: '最终命题', status: topicApproved ? 'approved' : 'waiting', message: topicApproved ? '命题已由用户明确批准。' : '等待用户批准最终命题。', responsibility: 'human_gate' },
-    { id: 'research', label: '关键事实与风险', status: researchApproved ? 'approved' : research.ready ? 'ready' : 'waiting', message: researchApproved ? '当前研究版本已获人工批准。' : research.issues.join('；') || '等待人工确认研究结论。', responsibility: 'human_gate' },
+    { id: 'topic', label: '最终命题', status: topicApproved ? 'approved' : topicRejection ? 'blocked' : 'waiting', message: topicApproved ? '命题已由用户明确批准。' : topicRejection || '等待用户批准最终命题。', responsibility: 'human_gate' },
+    { id: 'research', label: '关键事实与风险', status: researchApproved ? 'approved' : researchRejection ? 'blocked' : research.ready ? 'ready' : 'waiting', message: researchApproved ? '当前研究版本已获人工批准。' : researchRejection || research.issues.join('；') || '等待人工确认研究结论。', responsibility: 'human_gate' },
     { id: 'materials', label: '素材与权利边界', status: project.rights_status === 'blocked' ? 'blocked' : materialsApproved ? 'approved' : 'waiting', message: materialsApproved ? '素材包已复核，权利状态单独保留。' : material.issues.join('；') || '等待 Codex 或用户确认可用于本轮制作的素材包。', responsibility: 'operator_review' },
-    { id: 'narrative', label: '叙事与脚本', status: narrativeReady ? 'completed' : researchApproved && materialsApproved ? 'ready' : 'waiting', message: narrativeReady ? 'canonical project 已有生效叙事和场景。' : researchApproved && materialsApproved ? '等待自动生成或应用叙事。' : '等待研究与素材 Gate。', responsibility: 'automatic' },
+    { id: 'narrative', label: '叙事与脚本', status: narrativeReady ? 'completed' : project.scenes.length ? 'blocked' : researchApproved && materialsApproved ? 'ready' : 'waiting', message: narrativeReady ? '已有启用的旁白场景。' : project.scenes.length ? '已有分镜但没有启用的旁白，请检查分镜。' : researchApproved && materialsApproved ? '等待自动生成或应用叙事。' : '等待研究与素材 Gate。', responsibility: !narrativeReady && project.scenes.length ? 'operator_review' : 'automatic' },
     { id: 'shots', label: '镜头语义与素材质量', status: shotsReady ? 'approved' : narrativeReady ? 'ready' : 'waiting', message: shotsReady ? '所有启用场景均绑定当前候选并通过素材质量 Gate。' : shotReadiness.reason || materialQuality.issues.join('；') || '等待 Codex 或用户逐幕复核候选。', responsibility: 'operator_review' },
     { id: 'technical', label: '渲染与技术验收', status: technicalReady ? 'completed' : shotsReady ? 'ready' : 'waiting', message: technicalReady ? '当前生产内容通过 technical proof。' : '等待 FFmpeg 渲染和技术 proof。', responsibility: 'automatic' },
     { id: 'acceptance', label: '成片验收', status: deliveryApproved ? 'approved' : deliveryRejected ? 'blocked' : acceptanceReady ? 'ready' : runtime.renderState === 'review_failed' ? 'blocked' : 'waiting', message: deliveryApproved ? '当前视频字节已获真人交付批准。' : deliveryRejected ? project.workflow.deliveryApproval.note || '当前成片已被退回，需要修改后重新审片。' : acceptanceReady ? '自动验收完成，等待真人一倍速审片。' : runtime.acceptancePassed ? '自动验收已完成，但仍需先完成前置生产 Gate。' : '等待语义、编辑质量和浏览器验收。', responsibility: 'human_gate' },
-    { id: 'package', label: 'Production package', status: runtime.packageReady ? 'completed' : deliveryApproved ? 'ready' : 'waiting', message: runtime.packageReady ? '当前版本 ZIP 与收据有效。' : deliveryApproved ? '等待生成当前版本的完整导出包。' : '等待真人批准当前成片后再打包。', responsibility: 'automatic' },
-    { id: 'publication', label: '发布', status: project.publication_status === 'published' ? 'completed' : publicationApproved ? 'approved' : publicationBlockedByRights ? 'blocked' : publicationReady ? 'ready' : 'waiting', message: project.publication_status === 'published' ? `已记录 ${Math.max(1, publishedTargetCount)} 个平台的真实发布 URL。` : scheduledTargetCount > 0 ? `已有 ${scheduledTargetCount} 个平台由程序提交并等待定时发布。` : publicationApproved ? `已批准 ${Math.max(1, currentPublicationTargets.length)} 个平台目标，等待程序上传或平台回执。` : publicationBlockedByRights ? `rights_status=${project.rights_status}，不能批准发布。` : '等待人工批准平台目标；批准后由程序上传。', responsibility: 'human_gate' },
+    { id: 'package', label: 'Production package', status: packageReady ? 'completed' : deliveryApproved ? 'ready' : 'waiting', message: packageReady ? '当前版本 ZIP 与收据有效。' : deliveryApproved ? '等待生成当前版本的完整导出包。' : '等待真人批准当前成片后再打包。', responsibility: 'automatic' },
+    { id: 'publication', label: '发布', status: project.publication_status === 'published' ? 'completed' : publicationBlockedByRights ? 'blocked' : publicationApproved ? 'approved' : packageReady ? 'ready' : 'waiting', message: publicationMessage, responsibility: 'human_gate' },
     { id: 'market', label: '市场反馈', status: project.workflow.market.decision !== 'pending' ? 'completed' : project.workflow.market.evidence.length > 0 ? 'ready' : project.publication_status === 'published' ? 'waiting' : 'waiting', message: project.workflow.market.decision !== 'pending' ? `人工结论：${project.workflow.market.decision}` : project.workflow.market.evidence.length > 0 ? '已有真实证据，等待人工形成结论。' : '发布后才能收集真实市场证据。', responsibility: 'human_gate' },
   ];
   const next = stages.find((stage) => !['approved', 'completed'].includes(stage.status)) ?? null;
@@ -570,14 +608,16 @@ export function nextProductionWorkflowAutomaticAction(
     project.workflow.topicApproval,
     topicApprovalFingerprint(project),
   );
-  if (!topicApproved) return null;
+  if (!topicApproved || project.rights_status === 'blocked') return null;
+  const research = researchGateReadiness(project);
+  if (rejectionNote(project.workflow.researchApproval, research.fingerprint)) return null;
   if (project.sources.some((source) => ['idle', 'pending', 'running'].includes(source.processing.status))) {
     return 'process_sources';
   }
-  const research = researchGateReadiness(project);
-  if (!approvalIsCurrent(project.workflow.researchApproval, research.fingerprint)) return null;
+  if (!research.ready || !approvalIsCurrent(project.workflow.researchApproval, research.fingerprint)) return null;
   if (!materialGateReadiness(project).ready) return null;
-  if (!project.narrative.activeVersionId || project.scenes.length === 0) return 'plan_project';
+  if (project.scenes.length === 0) return 'plan_project';
+  if (!hasNarrative(project)) return null;
 
   const shots = sceneSelectionReadiness(project.scenes, project.materialReview.approvedSourceIds);
   if (!shots.ready) return null;
@@ -585,8 +625,8 @@ export function nextProductionWorkflowAutomaticAction(
   const technicalReady = project.technical_status === 'passed'
     && !['missing', 'stale', 'unverified'].includes(runtime.renderState);
   if (!technicalReady) return 'render';
-  if (!runtime.acceptancePassed) return null;
+  if (!acceptedVideo(project, runtime)) return null;
   if (!approvalIsCurrent(project.workflow.deliveryApproval, runtime.videoSha256)) return null;
-  if (!runtime.packageReady) return 'package';
+  if (!runtime.packageReady || !runtime.packageSha256) return 'package';
   return null;
 }

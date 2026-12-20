@@ -14,7 +14,7 @@ import {
   selectLongFormEvidenceUnits,
 } from '../src/longFormPlanning';
 import { initialCandidatesForScene } from '../src/projectPlanningServer';
-import { keyResearchFacts } from '../src/researchReview';
+import { narrativeFacts } from '../src/researchReview';
 import type { ResearchFact, ShortVideoProject } from '../src/shortVideoBrief';
 
 function fact(id: string, reviewStatus: 'proposed' | 'confirmed' | 'rejected' = 'confirmed'): ResearchFact {
@@ -298,12 +298,14 @@ test('initial candidates keep explicitly referenced evidence media', () => {
   });
 });
 
-test('long-form research is not truncated to the short-video twelve-fact ceiling', () => {
+test('only the short-form model input is capped, after filtering rejected claims', () => {
   const project = projectFixture();
   project.research.facts = Array.from({ length: 15 }, (_, index) => fact(`fact-${index + 1}`));
-  assert.equal(keyResearchFacts(project).length, 15);
+  assert.equal(narrativeFacts(project).length, 15);
   project.brief.targetDurationSeconds = 60;
-  assert.equal(keyResearchFacts(project).length, 12);
+  assert.equal(narrativeFacts(project).length, 12);
+  project.research.facts.slice(0, 14).forEach(item => { item.reviewStatus = 'rejected'; });
+  assert.deepEqual(narrativeFacts(project).map(item => item.id), ['fact-15']);
 });
 
 test('long-form narration budgets enforce both minimum and maximum script size', () => {

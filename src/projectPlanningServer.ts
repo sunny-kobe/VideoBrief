@@ -82,7 +82,7 @@ function nextCall(project: ShortVideoProject, options: {
 function assertResearchReady(project: ShortVideoProject) {
   const review = researchReviewSummary(project);
   if (!review.allSourcesProcessed) {
-    throw new Error('还有素材未完成解析；请先完成参与项目素材的处理。');
+    throw new Error(review.sourceIssues.join('；'));
   }
   if (review.pendingFacts.length) {
     throw new Error(`还有 ${review.pendingFacts.length} 条关键主张待确认；请先确认或驳回。`);

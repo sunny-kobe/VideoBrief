@@ -6,7 +6,7 @@ import { chromium, type BrowserContext, type Page } from 'playwright-core';
 import { assertAudienceFacingPlatformDescription } from '../src/platformCopy';
 import type { PublicationTarget, ShortVideoProject } from '../src/shortVideoBrief';
 import { readBrief, updateCanonicalProject } from '../src/shortVideoProjectServer';
-import { normalizePublisherPlatform, type ProgrammaticPublisherPlatform } from '../src/programmaticPublisher';
+import { automaticPlatform, normalizePublisherPlatform, type ProgrammaticPublisherPlatform } from '../src/publicationPolicy';
 
 const publisherHome = resolve(
   process.env.VIDEOBRIEF_SOCIAL_AUTO_UPLOAD_HOME
@@ -24,7 +24,7 @@ function flag(name: string, fallback = '') {
 
 function targetForPlatform(project: ShortVideoProject, platform: ProgrammaticPublisherPlatform) {
   const target = (project.workflow.publicationTargets ?? []).find((item) => (
-    normalizePublisherPlatform(item.platform || item.id) === platform
+    automaticPlatform(item.platform || item.id) === platform
   ));
   if (!target) throw new Error(`${project.id} 没有 ${platform} 发布目标。`);
   if (!target.externalId) throw new Error(`${project.id} 的 ${platform} 目标缺少平台稿件 ID。`);

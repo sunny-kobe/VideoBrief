@@ -1,6 +1,6 @@
 # 自营视频表现复盘：2026-08-22
 
-> 历史状态：本复盘启动的 `real-object-explainer-v1` 已于 2026-08-25 被新的结构与方向复盘取代。当前活动实验和停损条件以 `docs/self-owned-video-format-direction-review-20260825.zh-CN.md` 为准；本文只保留当时数据和决策记录。
+> 历史状态：本复盘启动的 `real-object-explainer-v1` 已于 2026-08-25 被新的结构与方向复盘取代。两轮实验均已归档；本文只保留当时数据和决策记录。现行规则见[自营手册](self-owned-explainer-production-playbook.zh-CN.md)。
 
 ## 1. 结论地位
 

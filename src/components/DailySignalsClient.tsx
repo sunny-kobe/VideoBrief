@@ -71,8 +71,8 @@ export default function DailySignalsClient({ initialRun }: DailySignalsClientPro
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
       <section className="flex flex-col gap-4 border-b border-slate-300 pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-extrabold">先选命题，再建立视频项目</h2>
-          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-600">扫描只读取免费公开源。批准后创建 canonical project 并收集本地候选素材，不会渲染、发布或提升权利状态。</p>
+          <h2 className="text-base font-extrabold">开发者内容实验，不是「日常有因」选题库</h2>
+          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-600">分数用于整理来源，不代表点击意愿或许可。批准后创建 canonical project 并收集本地候选素材，不会渲染或发布。<a className="font-bold underline" href="/showcase">前往自营选题调研</a></p>
         </div>
         <button className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-slate-950 px-4 text-sm font-extrabold text-white disabled:bg-slate-400" type="button" onClick={scan} disabled={Boolean(busy)}>
           {busy === 'scan' ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> : run ? <RefreshCw aria-hidden="true" className="h-4 w-4" /> : <ScanSearch aria-hidden="true" className="h-4 w-4" />}
@@ -87,7 +87,7 @@ export default function DailySignalsClient({ initialRun }: DailySignalsClientPro
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 py-4 text-xs font-bold text-slate-500">
-            <span>{run.date}</span><span>{run.candidates.length} 个候选</span><span>零付费源</span><span className={run.status === 'completed' ? 'text-emerald-700' : 'text-amber-700'}>{run.status === 'completed' ? '扫描完成' : '来源不足'}</span>
+            <span>扫描日期（UTC）：{run.date}</span><span>{run.candidates.length} 个候选</span><span>零付费源</span><span className={run.status === 'completed' ? 'text-emerald-700' : 'text-amber-700'}>{run.status === 'completed' ? '扫描完成' : run.status === 'running' ? '扫描中' : '扫描失败'}</span>
           </div>
           <div className="mb-4 grid gap-2 border-y border-slate-200 bg-white px-4 py-3 sm:grid-cols-[180px_minmax(0,1fr)]">
             <input className="h-9 rounded-md border border-slate-300 px-3 text-xs" aria-label="命题批准者" placeholder="真实人工批准者" value={decidedBy} onChange={(event) => setDecidedBy(event.target.value)} />
@@ -104,7 +104,7 @@ export default function DailySignalsClient({ initialRun }: DailySignalsClientPro
               <article className="rounded-md border border-slate-200 bg-white p-4" key={candidate.id}>
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-700"><span>{String(index + 1).padStart(2, '0')}</span><span>{candidate.score.total}/12</span></div>
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-700"><span>{String(index + 1).padStart(2, '0')}</span><span>扫描时评分 {candidate.score.total}/12</span></div>
                     <h3 className="mt-1 text-base font-extrabold leading-snug">{candidate.title}</h3>
                     <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-600">{candidate.summary || '暂无摘要，批准前应查看原始来源。'}</p>
                     <div className="mt-3 flex flex-wrap gap-1.5">{scoreLabels.map(([key, label]) => <span className="border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-600" key={key}>{label} {candidate.score[key]}/2</span>)}</div>
@@ -118,7 +118,7 @@ export default function DailySignalsClient({ initialRun }: DailySignalsClientPro
                         {candidate.preflight.risks.length ? <p className="mt-1 text-[10px] leading-relaxed text-amber-800">{candidate.preflight.risks.join('；')}</p> : null}
                       </div>
                     ) : null}
-                    <a className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-slate-700 underline decoration-slate-300 underline-offset-4" href={candidate.primaryUrl} target="_blank" rel="noreferrer">查看一手来源<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></a>
+                    <a className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-slate-700 underline decoration-slate-300 underline-offset-4" href={candidate.primaryUrl} target="_blank" rel="noreferrer">查看线索原文<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></a>
                   </div>
                   {candidate.status === 'approved' ? (
                     <a className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-3 text-xs font-extrabold text-emerald-800" href={`/workbench?project=${encodeURIComponent(candidate.projectId)}&advanced=1&view=sources`}>进入项目<ArrowRight aria-hidden="true" className="h-4 w-4" /></a>
