@@ -274,7 +274,7 @@ project snapshot
 
 同一项目可维护多个 `workflow.publicationTargets[]`。每个平台目标独立绑定当前 video/package 指纹，并按 `approved -> uploading -> submitted/scheduled -> published` 记录批准、程序运行、投稿、排期、稿件号、真实 URL 和时间；程序失败记为 `failed`，退回记为 `rejected`。目标同时保存实际请求的 `copySnapshot`、平台后台观察到的展示文案，以及可追加的 `metricSnapshots[]`。播放、点赞等未知值必须记为 `null`，不能用 `0` 代替；历史快照不得被最新数字覆盖。`submitted` 只说明程序完成平台投稿，`scheduled` 只说明平台已接收稿件并安排未来发布时间，两者都不能提升为 `published`；只有发布时间已经发生且公开 URL 可核验时，才能记录发布事实。视频号等平台若后台明确显示已发表但没有稳定匿名公开 URL，应把后台事实写入指标快照和备注，同时保留 `submitted`，不得伪造公开链接。旧的 `workflow.publication` 继续作为主平台摘要，供历史项目和现有调用兼容。
 
-当前程序化适配器使用项目本地安装的 `social-auto-upload`，本项目仅允许 B站、抖音、视频号和 YouTube 进入自动适配路径，但“存在适配器”不代表平台允许使用。自 2026-08-20 起，小红书被固定列为人工发布平台，不提供其账号检查、登录、上传、自动排期或采集路径；保留人工交接与本地记录。自动采集跳过非适配目标；不覆盖已有投稿、排期或公开记录。其他平台的统一入口为：
+当前程序化适配器使用项目本地安装的 `social-auto-upload`，本项目仅允许 B站、抖音、视频号和 YouTube 进入自动适配路径，但“存在适配器”不代表平台允许使用。小红书官方投稿页可按当次授权协助代填，不通过该适配器执行。自动采集跳过非适配目标；不覆盖已有投稿、排期或公开记录。其他平台的统一入口为：
 
 ```bash
 npm run project:publish -- --action=check --platform=视频号 --account=daily-cause

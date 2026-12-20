@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>听见一座楼梯 · 小红书投稿卡</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { --ink: #17333d; --muted: #52676a; --line: #dedfd7; --red: #ae3926; }
+    body { margin: 0; background: #f4f2eb; color: var(--ink); font: 16px/1.75 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    main { max-width: 1080px; margin: clamp(18px, 7vh, 88px) auto; padding: 0 clamp(16px, 4vw, 44px); }
+    header, .row, .actions, .file { display: flex; align-items: center; }
+    header { gap: 16px; margin-bottom: 24px; }
+    h1 { font: 600 clamp(27px, 4vw, 38px)/1.3 "Songti SC", "STSong", serif; letter-spacing: .05em; margin: 2px 0 0; }
+    header small { font-size: 14px; color: var(--muted); letter-spacing: .1em; }
+    article { display: grid; grid-template-columns: 42% 1fr; gap: clamp(24px, 4vw, 48px); padding: clamp(20px, 3.3vw, 38px); background: #fffefa; border: 1px solid var(--line); border-radius: 18px; }
+    img { display: block; width: 100%; height: auto; border-radius: 9px; }
+    .file { justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+    a { color: #115f69; text-underline-offset: 4px; }
+    .materials p, aside { font-size: 14px; color: var(--muted); }
+    .materials p { margin: 14px 0 0; }
+    section { min-width: 0; }
+    .row { justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 9px; }
+    label { font-weight: 600; }
+    .actions { gap: 6px; }
+    button { font: inherit; font-size: 14px; line-height: 1.5; font-weight: 500; cursor: pointer; border: 0; border-radius: 8px; padding: 9px 15px; min-height: 40px; background: var(--red); color: white; }
+    button:hover { background: #912c1d; }
+    button.select { background: transparent; padding-inline: 10px; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }
+    a:hover, .select:hover { color: var(--red); }
+    textarea { display: block; width: 100%; resize: vertical; font: inherit; color: var(--ink); background: #f7f7f1; border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; }
+    #headline { font-weight: 600; margin-bottom: 22px; }
+    :focus-visible { outline: 3px solid #137684; outline-offset: 3px; }
+    ::selection { background: #ffdfaa; color: var(--ink); }
+    #feedback { font-size: 13px; line-height: 1.6; margin: 12px 0 0; color: var(--muted); }
+    aside { margin: 20px 0 0; padding-left: 15px; border-left: 3px solid var(--red); }
+    aside strong { display: block; color: var(--ink); margin-bottom: 2px; }
+    @media (max-width: 760px) {
+      main { max-width: 580px; }
+      article { grid-template-columns: 100%; padding: 18px; gap: 22px; }
+      section { grid-row: 1; }
+      header { margin-bottom: 18px; gap: 11px; }
+      button { min-height: 44px; padding-inline: 12px; }
+      #headline { margin-bottom: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <svg width="44" height="62" viewBox="0 0 44 62" aria-hidden="true" fill="none">
+        <path d="M22 0v10m0 35v15" stroke="#9d3924" stroke-width="2"/>
+        <path d="M12 9h20v37H12z" fill="#17333d"/>
+        <rect x="2" y="12" width="40" height="31" rx="14" fill="#bf4028"/>
+        <path d="M16 13c-8 7-8 22 0 29m12-29c8 7 8 22 0 29m-6-29v29" stroke="#fdb869"/>
+        <circle cx="22" cy="51" r="3" fill="#cb842f"/>
+      </svg>
+      <div><small>小红书投稿卡 · 离线版</small><h1>听见一座楼梯</h1></div>
+    </header>
+    <article>
+      <div class="materials">
+        <img src="./封面.png" width="1920" height="1080" alt="封面：月光下的提灯少年走上台阶，题字是哪一步变低了？">
+        <div class="file">原片 · 58 秒<a href="./听见一座楼梯.mp4">听见一座楼梯.mp4</a></div>
+        <div class="file">横版封面 · 1920 × 1080<a href="./封面.png">封面.png</a></div>
+        <p>保留原声和原音量，不另加配乐。选封面时，留意标题和红灯笼有没有被裁掉。</p>
+      </div>
+      <section aria-label="笔记文案">
+        <div class="row">
+          <label for="headline">标题</label>
+          <div class="actions">
+            <button type="button" class="select" data-field="headline" aria-label="全选标题">全选</button>
+            <button type="button" data-field="headline">复制标题</button>
+          </div>
+        </div>
+        <textarea id="headline" readonly rows="2">闭眼听12秒，哪一步回到了起点？</textarea>
+        <div class="row">
+          <label for="bodycopy">正文与话题</label>
+          <div class="actions">
+            <button type="button" class="select" data-field="bodycopy" aria-label="全选正文和话题">全选</button>
+            <button type="button" data-field="bodycopy">复制正文和话题</button>
+          </div>
+        </div>
+        <textarea id="bodycopy" readonly rows="9">打开声音，先闭眼听 12 秒。每走一步就响一声，有哪一声突然变低了吗？
+
+再睁眼看两盏红灯笼。只听这两步，你觉得后一声更高，还是两声一样高？
+
+#听觉错觉 #谢泼德音阶 #音乐冷知识 #原创动画</textarea>
+        <p id="feedback" role="status">请手动粘贴到小红书。也可点「全选」或长按复制。</p>
+      </section>
+    </article>
+    <aside>
+      <strong>平台声明提示 · 不复制到正文</strong>
+      视频和封面使用了同一张 AI 生成的夜景底图。请在投稿页的内容声明中按实际情况标注。
+    </aside>
+  </main>
+  <script>
+    const feedback = document.getElementById('feedback');
+    const fields = document.querySelectorAll('textarea');
+    function fitText() {
+      for (const field of fields) {
+        field.style.height = '0px';
+        field.style.height = `${field.scrollHeight + 2}px`;
+      }
+    }
+    fitText();
+    window.addEventListener('resize', fitText);
+    for (const button of document.querySelectorAll('button')) {
+      button.addEventListener('click', async () => {
+        const field = document.getElementById(button.dataset.field);
+        const label = field.labels[0].textContent;
+        if (!button.classList.contains('select') && navigator.clipboard?.writeText) {
+          try {
+            await navigator.clipboard.writeText(field.value);
+            feedback.textContent = `${label}已复制。`;
+            return;
+          } catch { /* 剪贴板权限被拒时，保留可手动复制的选区。 */ }
+        }
+        field.focus();
+        field.select();
+        feedback.textContent = `已选中${label}，请按 ⌘C 或 Ctrl+C，手机上请点「复制」。`;
+      });
+    }
+  </script>
+</body>
+</html>

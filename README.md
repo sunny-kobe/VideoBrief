@@ -17,7 +17,7 @@ Source understanding, traceability, original narrative, shot selection, voiceove
 
 VideoBrief is not defined by one content category. Product explainers, software tutorials, knowledge videos, project demos and AI/technology briefs are replaceable production templates built on the same workflow.
 
-It is also not a transcript-first summarizer, a video reposting tool or an autonomous publishing system. Codex prepares and assembles the production draft through the canonical project; the user retains final control through conversation with Codex and explicit publication decisions. Once a platform target is explicitly approved, VideoBrief can perform account checks, uploads, scheduling and state updates only where current platform rules and account evidence permit automation. Manual-only targets stop at a reviewed handoff package; Xiaohongshu is manual-only from 2026-08-20 after an account enforcement incident tied to automated account operation.
+It is also not a transcript-first summarizer, a video reposting tool or an autonomous publishing system. Codex prepares and assembles the production draft through the canonical project; the user retains final control through conversation with Codex and explicit publication decisions. Once a platform target is explicitly approved, VideoBrief can perform account checks, uploads, scheduling and state updates only where current platform rules and account evidence permit automation. Manual-only targets stop at a reviewed handoff package. Multi-platform submissions include Xiaohongshu prefill by default unless the user narrows the scope. Codex leaves the official editor open for the user to publish without submitting or scheduling the post.
 
 ## 日常有因｜自营选题
 
